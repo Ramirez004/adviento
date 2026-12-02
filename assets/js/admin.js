@@ -6,6 +6,7 @@ import { $, $$, h, toast, svgIcon } from './dom.js';
 import { dayLabel, formatDateTime } from './dates.js';
 import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOpen, shake } from './doors.js';
 import { openDoorModal, parseMediaLink } from './modal.js';
+import { openQuizModal } from './quiz.js';
 import { compressImage } from './image.js';
 import { celebrate } from './effects.js';
 import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js';
@@ -13,6 +14,7 @@ import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js';
 const FIELDS = ['day', 'title', 'message', 'image_url', 'photos', 'voucher', 'link', 'audio_url', 'size', 'color', 'shape', 'icon', 'special'];
 const THEMES = ['#b3123a', '#8e1c32', '#c8102e', '#1f5f45', '#b8862b', '#2f3e75'];
 const MAX_AUDIO = 10 * 1024 * 1024;
+const TABS = ['doors', 'settings', 'preview', 'quiz'];
 
 const state = {
   doors: new Map(),      // día → fila en edición
@@ -24,6 +26,14 @@ const state = {
   uploads: new Set(),    // archivos subidos en esta sesión aún sin guardar
   saving: false,
   unlockAll: false,
+  // test de puertas perdidas
+  quizReady: false,      // false si aún no se ejecutó la parte nueva de schema.sql
+  questions: [],         // preguntas en edición
+  savedQuestions: '[]',  // foto de las guardadas (para saber si hay cambios)
+  savedCount: 0,
+  deletedQ: new Set(),   // ids guardados que se borraron en el editor
+  attempts: [],
+  qSaving: false,
 };
 
 // ------------------------------------------------------------ helpers --
@@ -121,6 +131,9 @@ async function start() {
   state.settings = data.settings;
   state.opened = data.opened || [];
   state.clock = data.clock;
+  state.quizReady = Boolean(data.quizReady);
+  state.attempts = data.attempts || [];
+  setQuestions(data.questions || []);
   state.doors.clear();
   state.savedRows.clear();
   for (const row of data.doors) {
@@ -146,6 +159,7 @@ async function start() {
   renderDaypicker();
   loadEditor();
   fillSettings();
+  fillQuizSettings();
   updateSavebar();
 }
 
@@ -162,11 +176,12 @@ function updateLinks() {
 
 // ------------------------------------------------------------- pestañas --
 function selectTab(name) {
-  for (const t of ['doors', 'settings', 'preview']) {
+  for (const t of TABS) {
     $(`#tabbtn-${t}`).setAttribute('aria-selected', String(t === name));
     $(`#tab-${t}`).hidden = t !== name;
   }
   if (name === 'preview') renderPreviewTab();
+  if (name === 'quiz') renderQuizTab();
   updateSavebar();
 }
 
@@ -629,20 +644,27 @@ function renderPreviewTab() {
   const opened = new Set(state.opened.map((o) => o.day));
   const doors = [...state.doors.values()].sort((a, b) => a.day - b.day)
     .map((r) => ({ ...normalizeLayout(r), content: cleanRow(r) }));
+  const total = state.settings.quiz_attempts || 1;
+  // Con el test activado se ve igual que ella: puertas pasadas sin abrir = cerradas.
+  const stateOf = quizOn() && !state.unlockAll
+    ? (day) => (day > unlocked ? 'locked' : opened.has(day) ? 'opened' : day === unlocked ? 'ready'
+      : usedAttempts(day) < total ? 'missed' : 'lost')
+    : null;
+  const show = async (door, el, note) => {
+    await playOpen(el);
+    if (door.special) celebrate(door.special, el);
+    openDoorModal(door, { settings: state.settings, note, onClose: () => el.classList.remove('is-opening') });
+  };
   renderGrid($('#preview-grid'), doors, {
     unlockedDay: unlocked,
     todayDay: todayDay(),
     opened,
+    stateOf,
     stagger: true,
-    onOpen: async (door, el) => {
-      await playOpen(el);
-      if (door.special) celebrate(door.special, el);
-      openDoorModal(door, {
-        settings: state.settings,
-        note: 'Vista previa del admin: no cuenta como abierta.',
-        onClose: () => el.classList.remove('is-opening'),
-      });
-    },
+    onOpen: (door, el) => show(door, el, 'Vista previa del admin: no cuenta como abierta.'),
+    onMissed: (door, el, mode) => show(door, el, mode === 'lost'
+      ? 'Para ella esta puerta está cerrada para siempre (falló el test). Puedes desbloquearla en la pestaña Test.'
+      : 'Para ella esta puerta está cerrada: no la abrió a tiempo y tiene que hacer el test.'),
     onLocked: (door, el) => { shake(el); toast(`Para ella se abre el ${dayLabel(door.day)}. Activa “Ver todo desbloqueado” para probarla.`); },
   });
 
@@ -658,7 +680,8 @@ function renderPreviewTab() {
 }
 
 async function resetOpened() {
-  if (!confirm('¿Borrar el registro de puertas abiertas? (Útil si estuviste probando.)')) return;
+  const warn = quizOn() ? '\n\nOjo: con el test activado, las puertas pasadas se le cerrarán y tendrá que hacer el test para verlas.' : '';
+  if (!confirm(`¿Borrar el registro de puertas abiertas? (Útil si estuviste probando.)${warn}`)) return;
   try {
     await api.resetOpened();
     state.opened = [];
@@ -669,15 +692,270 @@ async function resetOpened() {
   }
 }
 
+// ------------------------------------------------------------------ test --
+const LETTERS = 'ABCD';
+let qKey = 0;
+const blankQuestion = () => ({ key: ++qKey, id: null, question: '', options: ['', ''], correct: 0 });
+const fromRow = (r) => ({ key: ++qKey, id: r.id, question: r.question, options: [...r.options], correct: r.correct });
+const qSnap = (list) => JSON.stringify(list.map(({ id, question, options, correct }) => [id, question, options, correct]));
+const questionsDirty = () => state.deletedQ.size > 0 || qSnap(state.questions) !== state.savedQuestions;
+const quizOn = () => state.quizReady && Boolean(state.settings?.quiz_enabled);
+const usedAttempts = (day) => state.attempts.filter((a) => a.day === day && a.finished_at).length;
+
+function setQuestions(rows) {
+  state.questions = rows.map(fromRow);
+  state.savedQuestions = qSnap(state.questions);
+  state.savedCount = rows.length;
+  state.deletedQ.clear();
+}
+
+// Puertas pasadas que no abrió (la de hoy todavía está a tiempo).
+function missedDays() {
+  const unlocked = state.clock?.unlocked_day ?? 0;
+  const opened = new Set(state.opened.map((o) => o.day));
+  return Array.from({ length: Math.max(0, unlocked - 1) }, (_, i) => i + 1).filter((d) => !opened.has(d));
+}
+
+function fillQuizSettings() {
+  const s = state.settings;
+  $('#q-enabled').checked = Boolean(s.quiz_enabled);
+  $('#q-count').value = String(Math.min(5, s.quiz_count || 3));
+  $('#q-attempts').value = String(Math.min(3, s.quiz_attempts || 1));
+}
+
+function renderQuizTab() {
+  $('#q-setup').hidden = state.quizReady;
+  for (const card of $$('#tab-quiz .card')) card.hidden = !state.quizReady;
+  if (!state.quizReady) return;
+  renderQuestions();
+  renderMissed();
+}
+
+function renderQuestions() {
+  const list = $('#q-list');
+  if (!state.questions.length) {
+    list.replaceChildren(h('p', { class: 'qlist__empty', text: 'Aún no hay preguntas. Escribe cosas que solo ella sabría: dónde fue su primera cita, tu comida favorita, una fecha importante…' }));
+  } else {
+    list.replaceChildren(...state.questions.map(questionCard));
+  }
+  updateQuizSave();
+}
+
+function questionCard(q, i) {
+  const card = h('div', { class: 'qcard', dataset: { key: String(q.key) } });
+  const options = q.options.map((text, j) => h('div', { class: `qopt${q.correct === j ? ' is-correct' : ''}` },
+    h('input', {
+      type: 'radio', name: `q-correct-${q.key}`, checked: q.correct === j,
+      'aria-label': `Pregunta ${i + 1}: la opción ${LETTERS[j]} es la correcta`,
+      onchange: () => {
+        q.correct = j;
+        card.querySelectorAll('.qopt').forEach((el, k) => el.classList.toggle('is-correct', k === j));
+        updateQuizSave();
+      },
+    }),
+    h('input', {
+      class: 'qopt__text', value: text, maxlength: '120', placeholder: `Opción ${LETTERS[j]}`,
+      'aria-label': `Pregunta ${i + 1}, opción ${LETTERS[j]}`,
+      oninput: (e) => { q.options[j] = e.target.value; updateQuizSave(); },
+    }),
+    q.options.length > 2
+      ? h('button', { type: 'button', class: 'qbtn', title: 'Quitar opción', 'aria-label': `Quitar opción ${LETTERS[j]}`, onclick: () => removeOption(q, j) }, svgIcon('close'))
+      : null));
+
+  card.append(
+    h('div', { class: 'qcard__head' },
+      h('span', { class: 'qcard__num', text: String(i + 1) }),
+      h('input', {
+        class: 'qcard__q', value: q.question, maxlength: '300', placeholder: 'Escribe la pregunta…',
+        'aria-label': `Pregunta ${i + 1}`,
+        oninput: (e) => { q.question = e.target.value; updateQuizSave(); },
+      }),
+      h('button', { type: 'button', class: 'qbtn qbtn--danger', title: 'Borrar pregunta', 'aria-label': `Borrar pregunta ${i + 1}`, onclick: () => removeQuestion(q) }, iconEl('trash'))),
+    h('div', { class: 'qcard__opts' }, options),
+    h('div', { class: 'qcard__foot' },
+      h('small', { text: 'El círculo marca la correcta.' }),
+      q.options.length < 4 ? h('button', { type: 'button', class: 'qcard__add', text: '+ Otra opción', onclick: () => addOption(q) }) : null),
+  );
+  return card;
+}
+
+function focusQuestion(key, selector) {
+  $(`.qcard[data-key="${key}"] ${selector}`)?.focus();
+}
+
+function addQuestion() {
+  const q = blankQuestion();
+  state.questions.push(q);
+  renderQuestions();
+  focusQuestion(q.key, '.qcard__q');
+}
+
+function removeQuestion(q) {
+  if (q.question.trim() && !confirm(`¿Borrar la pregunta “${q.question.trim()}”?`)) return;
+  if (q.id) state.deletedQ.add(q.id);
+  state.questions = state.questions.filter((x) => x !== q);
+  renderQuestions();
+}
+
+function addOption(q) {
+  if (q.options.length >= 4) return;
+  q.options.push('');
+  renderQuestions();
+  $$(`.qcard[data-key="${q.key}"] .qopt__text`).at(-1)?.focus();
+}
+
+function removeOption(q, j) {
+  q.options.splice(j, 1);
+  if (q.correct === j) q.correct = 0;
+  else if (q.correct > j) q.correct -= 1;
+  renderQuestions();
+}
+
+// Limpia y valida antes de guardar o probar.
+function cleanQuestions() {
+  const rows = [];
+  for (const [i, q] of state.questions.entries()) {
+    const n = i + 1;
+    const question = q.question.trim();
+    const filled = q.options.map((t, j) => ({ t: t.trim(), j })).filter((o) => o.t);
+    if (!question && !filled.length && !q.id) continue; // tarjeta nueva vacía: se ignora
+    if (!question) return { error: `A la pregunta ${n} le falta el texto.`, key: q.key, field: '.qcard__q' };
+    if (filled.length < 2) return { error: `La pregunta ${n} necesita al menos 2 opciones.`, key: q.key, field: '.qopt__text' };
+    const correct = filled.findIndex((o) => o.j === q.correct);
+    if (correct < 0) return { error: `En la pregunta ${n}, la opción marcada como correcta está vacía.`, key: q.key, field: '.qopt__text' };
+    rows.push({ id: q.id || undefined, position: rows.length, question, options: filled.map((o) => o.t), correct });
+  }
+  return { rows };
+}
+
+function updateQuizSave() {
+  const dirty = questionsDirty();
+  $('#q-save').disabled = !dirty || state.qSaving;
+  $('#q-status').textContent = state.qSaving
+    ? 'Guardando…'
+    : dirty
+      ? 'Hay cambios sin guardar'
+      : state.savedCount ? `${state.savedCount} pregunta${state.savedCount === 1 ? '' : 's'} guardada${state.savedCount === 1 ? '' : 's'} ✓` : '';
+}
+
+async function saveQuestions() {
+  if (state.qSaving) return;
+  const { rows, error, key, field } = cleanQuestions();
+  if (error) { toast(error); focusQuestion(key, field); return; }
+  state.qSaving = true;
+  updateQuizSave();
+  try {
+    const fresh = await api.saveQuestions(rows, [...state.deletedQ]);
+    setQuestions(fresh);
+    toast(`✓ Preguntas guardadas (${fresh.length})`);
+  } catch (err) {
+    toast(`No se pudo guardar: ${err.message}`);
+  } finally {
+    state.qSaving = false;
+    renderQuestions();
+  }
+}
+
+function tryQuiz() {
+  const { rows, error, key, field } = cleanQuestions();
+  if (error) { toast(error); focusQuestion(key, field); return; }
+  openQuizModal({
+    door: { day: missedDays()[0] || todayDay() || 1 },
+    practice: rows,
+    quiz: { count: Number($('#q-count').value), attempts: Number($('#q-attempts').value) },
+    settings: state.settings,
+  });
+}
+
+async function saveQuizSettings() {
+  const patch = {
+    quiz_enabled: $('#q-enabled').checked,
+    quiz_count: Number($('#q-count').value),
+    quiz_attempts: Number($('#q-attempts').value),
+  };
+  const turningOn = patch.quiz_enabled && !state.settings.quiz_enabled;
+  if (turningOn) {
+    const missed = missedDays();
+    const warn = [];
+    if (missed.length) warn.push(`Ojo: ${missed.length === 1 ? 'la puerta' : 'las puertas'} ${missed.join(', ')} ya ${missed.length === 1 ? 'pasó y no la ha abierto, así que se cerrará' : 'pasaron y no las ha abierto, así que se cerrarán'} ahora mismo.`);
+    if (!state.savedCount) warn.push('Todavía no hay preguntas guardadas: si se le cierra una puerta verá que el test aún no está listo.');
+    if (warn.length && !confirm(`${warn.join('\n\n')}\n\n¿Activar el test igualmente?`)) return;
+  }
+  const btn = $('#q-save-settings');
+  btn.disabled = true;
+  try {
+    await api.saveSettings(patch);
+    Object.assign(state.settings, patch);
+    $('#q-settings-status').textContent = patch.quiz_enabled ? 'Activado ✓' : 'Desactivado: puede abrir cualquier puerta pasada.';
+    toast(patch.quiz_enabled ? '✓ Test activado' : '✓ Test desactivado');
+    renderMissed();
+  } catch (err) {
+    toast(`No se pudo guardar: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderMissed() {
+  const days = missedDays();
+  const enabled = quizOn();
+  const total = state.settings.quiz_attempts || 1;
+  $('#q-missed-hint').textContent = !days.length
+    ? ''
+    : enabled
+      ? 'No las abrió en su día. Puedes desbloquearlas tú (cuentan como abiertas) o devolverle los intentos del test.'
+      : 'Con el test apagado puede abrirlas normalmente.';
+  $('#q-missed').replaceChildren(...(days.length
+    ? days.map((day) => {
+      const used = usedAttempts(day);
+      const left = Math.max(0, total - used);
+      const status = !enabled
+        ? 'No la ha abierto'
+        : !used ? `Cerrada · sin intentar (${total} intento${total === 1 ? '' : 's'})`
+          : left ? `Cerrada · le queda${left === 1 ? '' : 'n'} ${left} intento${left === 1 ? '' : 's'}`
+            : 'Cerrada para siempre · falló el test';
+      return h('li', {},
+        h('div', { class: 'qmissed__info' }, h('strong', { text: `Puerta ${day}` }), h('span', { text: status })),
+        h('div', { class: 'qmissed__actions' },
+          used ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', text: 'Devolver intentos', onclick: () => giveBackAttempts(day) }) : null,
+          h('button', { type: 'button', class: 'btn btn--soft btn--sm', text: 'Desbloquear', onclick: () => forgiveDoor(day) })));
+    })
+    : [h('li', { class: 'empty', text: (state.clock?.unlocked_day ?? 0) > 1 ? 'Ninguna: ha abierto todas a tiempo.' : 'Ninguna por ahora.' })]));
+}
+
+async function forgiveDoor(day) {
+  if (!confirm(`¿Desbloquear la puerta ${day}? Contará como abierta y podrá verla sin hacer el test.`)) return;
+  try {
+    await api.forgiveDoor(day);
+    state.opened.push({ day, opened_at: new Date().toISOString() });
+    renderMissed();
+    toast(`✓ Puerta ${day} desbloqueada`);
+  } catch (err) {
+    toast(`No se pudo desbloquear: ${err.message}`);
+  }
+}
+
+async function giveBackAttempts(day) {
+  if (!confirm(`¿Devolverle los intentos del test de la puerta ${day}?`)) return;
+  try {
+    await api.resetAttempts(day);
+    state.attempts = state.attempts.filter((a) => a.day !== day);
+    renderMissed();
+    toast(`✓ Intentos devueltos (puerta ${day})`);
+  } catch (err) {
+    toast(`No se pudo: ${err.message}`);
+  }
+}
+
 // ----------------------------------------------------------------- init --
 function bindEvents() {
   $('#login-form').addEventListener('submit', onLogin);
   $('#logout').addEventListener('click', async () => {
-    if (dirtyDays().length && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) return;
+    if ((dirtyDays().length || questionsDirty()) && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) return;
     await api.signOut();
     location.reload();
   });
-  for (const t of ['doors', 'settings', 'preview']) $(`#tabbtn-${t}`).addEventListener('click', () => selectTab(t));
+  for (const t of TABS) $(`#tabbtn-${t}`).addEventListener('click', () => selectTab(t));
 
   bindText('#f-title', 'title');
   bindText('#f-message', 'message', renderMessageCount);
@@ -714,11 +992,16 @@ function bindEvents() {
   $('#unlock-all').addEventListener('change', (e) => { state.unlockAll = e.target.checked; renderPreviewTab(); });
   $('#reset-opened').addEventListener('click', resetOpened);
 
+  $('#q-save-settings').addEventListener('click', saveQuizSettings);
+  $('#q-add').addEventListener('click', addQuestion);
+  $('#q-try').addEventListener('click', tryQuiz);
+  $('#q-save').addEventListener('click', saveQuestions);
+
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveDoors(); }
   });
   window.addEventListener('beforeunload', (e) => {
-    if (dirtyDays().length) { e.preventDefault(); e.returnValue = ''; }
+    if (dirtyDays().length || questionsDirty()) { e.preventDefault(); e.returnValue = ''; }
   });
 }
 

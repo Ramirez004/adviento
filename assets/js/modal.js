@@ -46,6 +46,42 @@ function trapFocus(container, event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
 
+/**
+ * Ventana genérica (fondo, foco atrapado, Escape, bloqueo de scroll).
+ * Devuelve { dialog, close }. onClose recibe lo que se pase a close(result).
+ */
+export function createModalShell({ className = '', label = '', onClose } = {}) {
+  const previouslyFocused = document.activeElement;
+  const overlay = h('div', { class: 'modal' });
+  const dialog = h('div', { class: `modal__dialog ${className}`.trim(), role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' });
+  let closed = false;
+  const close = (result) => {
+    if (closed) return;
+    closed = true;
+    overlay.classList.add('is-closing');
+    document.removeEventListener('keydown', onKey, true);
+    setTimeout(() => {
+      overlay.remove();
+      lockScroll(false);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
+      onClose?.(result);
+    }, 220);
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+    else trapFocus(dialog, event);
+  };
+  const closeBtn = h('button', { class: 'modal__close', type: 'button', 'aria-label': 'Cerrar', onclick: () => close() }, svgIcon('close'));
+  dialog.append(closeBtn);
+  overlay.append(dialog);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', onKey, true);
+  lockScroll(true);
+  document.body.append(overlay);
+  dialog.focus({ preventScroll: true });
+  return { dialog, close };
+}
+
 function defaultTitle(door) {
   if (door.special === 'birthday') return '¡Feliz cumpleaños!';
   if (door.special === 'finale') return '¡Feliz Nochebuena!';

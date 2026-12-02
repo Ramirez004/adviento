@@ -5,6 +5,7 @@ import { $, $$, h, toast } from './dom.js';
 import { dayLabel, pad2, splitDuration } from './dates.js';
 import { renderGrid, playOpen, shake, shuffledOrder } from './doors.js';
 import { openDoorModal } from './modal.js';
+import { openQuizModal } from './quiz.js';
 import { startSnow, celebrate, reducedMotion } from './effects.js';
 import { iconEl, preloadIcons } from './icons.js';
 
@@ -17,6 +18,8 @@ const state = {
   data: null,
   doors: [],
   opened: new Set(),
+  quiz: { enabled: false },
+  recovering: null,
   offset: 0,
   entered: false,
   refreshing: false,
@@ -62,10 +65,42 @@ function ingest(data) {
   state.lastFetch = Date.now();
   const content = new Map((data.content || []).map((c) => [c.day, c]));
   state.doors = (data.doors || []).map((d) => ({ ...d, content: content.get(d.day) || null }));
-  const merged = loadLocalOpened();
-  for (const o of data.opened || []) merged.add(o.day);
+  state.quiz = data.quiz || { enabled: false };
+
+  // Manda lo que diga el servidor. Lo guardado en el móvil solo cuenta para
+  // la puerta de HOY (por si se abrió sin conexión) o si el test está apagado.
+  const server = new Set((data.opened || []).map((o) => o.day));
+  const local = loadLocalOpened();
+  const merged = new Set(server);
+  for (const d of local) if (d === data.unlocked_day || !state.quiz.enabled) merged.add(d);
   state.opened = new Set([...merged].filter((d) => d >= 1 && d <= data.unlocked_day));
   saveLocalOpened();
+  // Se abrió hoy sin conexión: avisa al servidor antes de que acabe el día.
+  if (!isPreview && local.has(data.unlocked_day) && !server.has(data.unlocked_day)) {
+    api.markOpened(token, data.unlocked_day).catch(() => {});
+  }
+}
+
+const attemptsLeft = (day) => Math.max(0, (state.quiz.attempts || 1) - (state.quiz.used?.[day] || 0));
+
+// locked: aún no llega · ready: se puede abrir · opened: ya la abrió
+// missed: no la abrió en su día (test) · lost: falló el test y no quedan intentos
+function doorState(day) {
+  const unlocked = state.data.unlocked_day;
+  if (day > unlocked) return 'locked';
+  if (state.opened.has(day)) return 'opened';
+  if (day === unlocked || day === state.recovering || !state.quiz.enabled) return 'ready';
+  return attemptsLeft(day) > 0 ? 'missed' : 'lost';
+}
+
+async function reloadData() {
+  try {
+    ingest(await api.getCalendar(token));
+    render();
+  } catch (err) {
+    if (err.code === 'invalid_token') showState('invalid');
+    else toast('No pude actualizar el calendario. Revisa tu conexión.');
+  }
 }
 
 function applySettings(s = {}) {
@@ -83,8 +118,10 @@ function render({ stagger = false, highlight = null } = {}) {
     unlockedDay: state.data.unlocked_day,
     todayDay: todayDay(),
     opened: state.opened,
+    stateOf: doorState,
     onOpen: openDoor,
     onLocked: lockedDoor,
+    onMissed: missedDoor,
     stagger,
     highlight,
   });
@@ -94,13 +131,51 @@ function render({ stagger = false, highlight = null } = {}) {
 function updateProgress() {
   const unlocked = state.data.unlocked_day;
   const opened = state.opened.size;
-  const waiting = Math.max(0, unlocked - opened);
+  const states = Array.from({ length: unlocked }, (_, i) => doorState(i + 1));
+  const waiting = states.filter((s) => s === 'ready').length;
+  const missed = states.filter((s) => s === 'missed').length;
   els.progressFill.style.width = `${(opened / 24) * 100}%`;
   if (unlocked === 0) els.progressText.textContent = 'La primera puerta se abre el 1 de diciembre.';
   else if (opened === 24) els.progressText.textContent = '¡Abriste las 24 puertas!';
   else {
-    els.progressText.textContent = `Has abierto ${opened} de 24 puertas${waiting ? ` · ${waiting === 1 ? '1 te espera' : `${waiting} te esperan`}` : ''}`;
+    const parts = [`Has abierto ${opened} de 24 puertas`];
+    if (waiting) parts.push(waiting === 1 ? '1 te espera' : `${waiting} te esperan`);
+    if (missed) parts.push(missed === 1 ? '1 por recuperar con test' : `${missed} por recuperar con test`);
+    els.progressText.textContent = parts.join(' · ');
   }
+}
+
+function missedDoor(door, el, mode) {
+  shake(el);
+  openQuizModal({
+    door, mode, api, token,
+    quiz: { ...state.quiz, used: { ...state.quiz.used } },
+    settings: state.data.settings,
+    readOnly: isPreview,
+    onPassed: () => recoverDoor(door.day),
+    onClose: (changed) => {
+      if (changed) reloadData();
+      else els.grid.querySelector(`[data-day="${door.day}"]`)?.focus({ preventScroll: true });
+    },
+  });
+}
+
+// Aprobó el test: trae el contenido (antes el servidor no lo daba) y la abre
+// con la animación de primera vez, como si fuera su día.
+async function recoverDoor(day) {
+  try {
+    ingest(await api.getCalendar(token));
+  } catch {
+    toast('¡Aprobaste! Recarga la página para abrir la puerta.');
+    return;
+  }
+  state.opened.delete(day);
+  state.recovering = day;
+  render();
+  state.recovering = null;
+  const door = state.doors.find((d) => d.day === day);
+  const el = els.grid.querySelector(`[data-day="${day}"]`);
+  if (door && el) openDoor(door, el);
 }
 
 async function openDoor(door, el) {

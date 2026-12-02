@@ -64,6 +64,17 @@ const supabaseApi = {
     await rpc('public', 'mark_opened', { p_token: token, p_day: day });
   },
 
+  // Test para recuperar una puerta que no abrió a tiempo (se corrige en el servidor).
+  async startQuiz(token, day) {
+    const { data } = await rpc('public', 'start_quiz', { p_token: token, p_day: day });
+    return data;
+  },
+
+  async submitQuiz(token, attemptId, answers) {
+    const { data } = await rpc('public', 'submit_quiz', { p_token: token, p_attempt: attemptId, p_answers: answers });
+    return data;
+  },
+
   // ---------- Panel de administración ----------
   async signIn(email, password) {
     const c = await client('admin');
@@ -90,21 +101,64 @@ const supabaseApi = {
   async loadAdmin() {
     const c = await client('admin');
     const t0 = Date.now();
-    const [settings, doors, opened, time] = await Promise.all([
+    const [settings, doors, opened, time, questions, attempts] = await Promise.all([
       c.from('settings').select('*').eq('id', 1).maybeSingle(),
       c.from('doors').select('*').order('day'),
       c.from('opened').select('*').order('day'),
       c.rpc('advent_server_time'),
+      c.from('quiz_questions').select('*').order('position').order('id'),
+      c.from('quiz_attempts').select('*').order('created_at'),
     ]);
     const t1 = Date.now();
     for (const r of [settings, doors, opened, time]) if (r.error) throw toApiError(r.error);
     if (!settings.data) throw new ApiError('setup', 'No hay fila en "settings". ¿Ejecutaste schema.sql completo?');
+    // Si aún no se ejecutó la parte del test en Supabase, el panel sigue funcionando.
+    const quizReady = !questions.error && !attempts.error && 'quiz_enabled' in settings.data;
     return {
       settings: settings.data,
       doors: doors.data,
       opened: opened.data,
       clock: withClock(time.data, t0, t1),
+      quizReady,
+      questions: quizReady ? questions.data : [],
+      attempts: quizReady ? attempts.data : [],
     };
+  },
+
+  // rows: [{ id?, position, question, options, correct }]; deletedIds: ids que ya no están.
+  async saveQuestions(rows, deletedIds = []) {
+    const c = await client('admin');
+    const existing = rows.filter((r) => r.id);
+    const fresh = rows.filter((r) => !r.id).map(({ id, ...r }) => r);
+    if (deletedIds.length) {
+      const { error } = await c.from('quiz_questions').delete().in('id', deletedIds);
+      if (error) throw toApiError(error);
+    }
+    if (existing.length) {
+      const { error } = await c.from('quiz_questions').upsert(existing, { onConflict: 'id' });
+      if (error) throw toApiError(error);
+    }
+    if (fresh.length) {
+      const { error } = await c.from('quiz_questions').insert(fresh);
+      if (error) throw toApiError(error);
+    }
+    const { data, error } = await c.from('quiz_questions').select('*').order('position').order('id');
+    if (error) throw toApiError(error);
+    return data;
+  },
+
+  // Perdonar una puerta perdida: cuenta como abierta y ella puede verla.
+  async forgiveDoor(day) {
+    const c = await client('admin');
+    const { error } = await c.from('opened').upsert({ day }, { onConflict: 'day', ignoreDuplicates: true });
+    if (error) throw toApiError(error);
+  },
+
+  // Borra los intentos del test de una puerta (le devuelve sus intentos).
+  async resetAttempts(day) {
+    const c = await client('admin');
+    const { error } = await c.from('quiz_attempts').delete().eq('day', day);
+    if (error) throw toApiError(error);
   },
 
   async saveDoors(rows) {

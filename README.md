@@ -14,7 +14,7 @@ listo para publicar gratis en GitHub Pages. Pensado primero para móvil.
 Calendario Adviento/
 ├── index.html               ← vista pública (sobre de bienvenida + cuadrícula)
 ├── admin/
-│   └── index.html           ← panel: Configurar regalos · Ajustes · Vista previa
+│   └── index.html           ← panel: Configurar regalos · Ajustes · Vista previa · Test
 ├── assets/
 │   ├── css/
 │   │   ├── base.css         ← puertas, cuadrícula bento, modal, animaciones
@@ -28,6 +28,8 @@ Calendario Adviento/
 │       ├── admin.js         ← lógica del panel
 │       ├── doors.js         ← render de puertas (compartido)
 │       ├── modal.js         ← modal de contenido + visor de fotos
+│       ├── quiz.js          ← test para recuperar puertas que no abrió a tiempo
+│       ├── icons.js         ← iconos (Tabler Icons) de las puertas
 │       ├── effects.js       ← nieve y confeti
 │       ├── image.js         ← redimensionado/compresión a WebP en el navegador
 │       ├── dates.js, dom.js, errors.js
@@ -153,6 +155,12 @@ En `/admin/`:
    - La **vista previa en vivo** muestra la puerta; **Probar apertura** y **Ver contenido** enseñan lo que verá ella.
    - Pulsa **Guardar cambios** (o `Ctrl+S`). Puedes editar varias puertas y guardar todas juntas.
 3. **👀 Vista previa**: la cuadrícula completa; activa **Ver todo desbloqueado** para revisar todas las puertas. Abajo verás qué puertas ya abrió ella y cuándo (y puedes reiniciar ese registro si estuviste probando).
+4. **Test** (puertas perdidas, apagado por defecto): si lo activas, una puerta que no abra el mismo día se cierra a medianoche y solo la recupera acertando **todas** las preguntas de un test sobre ustedes.
+   - Escribe las preguntas (2 a 4 opciones, marca la correcta con el círculo) y pulsa **Guardar preguntas**. Cada test elige al azar las que indiques en **Preguntas por test**.
+   - **Intentos por puerta**: con 1, si falla, ni modo: se queda cerrada.
+   - **Probar el test** lo hace contigo sin gastar intentos de ella.
+   - En **Puertas por recuperar** puedes **Desbloquear** una puerta (cuenta como abierta) o **Devolver intentos**.
+   - La corrección la hace el servidor (`submit_quiz`): las respuestas correctas nunca llegan a su navegador.
 
 **Consejo de diseño:** la cuadrícula siempre tiene 4 columnas (igual en móvil y ordenador). El diseño inicial encaja sin huecos; si cambias tamaños y queda un hueco al final, compensa con otra puerta (que la suma de celdas sea múltiplo de 4 ayuda: 1x1 = 1, 2x1/1x2 = 2, 2x2 = 4).
 

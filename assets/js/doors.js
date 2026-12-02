@@ -60,12 +60,14 @@ export function colorProps(color) {
 export function doorAriaLabel(day, state) {
   if (state === 'locked') return `Puerta ${day}. Se abre el ${dayLabel(day)}.`;
   if (state === 'opened') return `Puerta ${day}. Ya la abriste; tócala para verla otra vez.`;
+  if (state === 'missed') return `Puerta ${day}. No la abriste a tiempo: se recupera con un test.`;
+  if (state === 'lost') return `Puerta ${day}. Se quedó cerrada.`;
   return `Puerta ${day}. ¡Lista para abrir!`;
 }
 
 /**
  * Crea el botón de una puerta.
- * state: 'locked' | 'ready' | 'opened'
+ * state: 'locked' | 'ready' | 'opened' | 'missed' | 'lost'
  */
 export function createDoor(raw, { state = 'locked', isToday = false, index = 0, interactive = true } = {}) {
   const d = normalizeLayout(raw);
@@ -118,6 +120,16 @@ export function createDoor(raw, { state = 'locked', isToday = false, index = 0, 
   }
 
   if (state === 'locked') btn.append(h('span', { class: 'door__badge door__badge--lock', 'aria-hidden': 'true' }, svgIcon('lock')));
+  if (state === 'missed') {
+    btn.append(
+      h('span', { class: 'door__seal', 'aria-hidden': 'true' }, iconEl('lock-question')),
+      h('span', { class: 'door__stamp', 'aria-hidden': 'true', text: 'TEST' }));
+  }
+  if (state === 'lost') {
+    btn.append(
+      h('span', { class: 'door__seal door__seal--lost', 'aria-hidden': 'true' }, iconEl('lock')),
+      h('span', { class: 'door__stamp door__stamp--lost', 'aria-hidden': 'true', text: 'CERRADA' }));
+  }
   if (state === 'opened') btn.append(h('span', { class: 'door__badge door__badge--opened', 'aria-hidden': 'true' }, svgIcon('heart')));
   if (isToday && state === 'ready') btn.append(h('span', { class: 'door__today', 'aria-hidden': 'true', text: 'HOY' }));
   return btn;
@@ -217,18 +229,22 @@ export function shuffledOrder(doors) {
  * doors: [{ day, size, color, shape, icon, special, content? }]
  */
 export function renderGrid(container, doors, {
-  unlockedDay = 0, todayDay = null, opened = new Set(), onOpen, onLocked, stagger = false, highlight = null,
+  unlockedDay = 0, todayDay = null, opened = new Set(), onOpen, onLocked, onMissed, stateOf = null,
+  stagger = false, highlight = null,
 } = {}) {
   container.replaceChildren();
   const animate = stagger && !reducedMotion();
   container.classList.toggle('is-entering', animate);
   shuffledOrder(doors).forEach((door, i) => {
-    const state = door.day > unlockedDay ? 'locked' : opened.has(door.day) ? 'opened' : 'ready';
+    // stateOf permite estados extra: 'missed' (se recupera con test) y 'lost' (sin intentos).
+    const state = stateOf?.(door.day)
+      ?? (door.day > unlockedDay ? 'locked' : opened.has(door.day) ? 'opened' : 'ready');
     const el = createDoor(door, { state, isToday: door.day === todayDay, index: i });
     if (highlight === door.day) el.classList.add('is-new');
     el.addEventListener('click', () => {
       if (el.classList.contains('is-opening')) return;
       if (state === 'locked') onLocked?.(door, el);
+      else if (state === 'missed' || state === 'lost') onMissed?.(door, el, state);
       else onOpen?.(door, el);
     });
     container.append(el);

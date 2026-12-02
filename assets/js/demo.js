@@ -59,7 +59,16 @@ function seed() {
       theme: '#b3123a',
       token: 'demo',
       year: 2026,
+      quiz_enabled: false,
+      quiz_count: 3,
+      quiz_attempts: 1,
     },
+    questions: [
+      { id: 1, position: 0, question: '¿Dónde fue nuestra primera cita?', options: ['En el cine', 'En un café', 'En el parque'], correct: 1 },
+      { id: 2, position: 1, question: '¿Cuál es mi comida favorita?', options: ['Pizza', 'Sushi', 'Arepas', 'Pasta'], correct: 2 },
+      { id: 3, position: 2, question: '¿En qué mes nos conocimos?', options: ['Marzo', 'Julio', 'Octubre'], correct: 0 },
+    ],
+    attempts: [],
     doors: LAYOUT.map(([day, size, color, shape, icon, special = null]) => ({
       day, size, color, shape, icon, special,
       title: SAMPLE[day]?.title ?? null,
@@ -77,7 +86,14 @@ function seed() {
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const db = JSON.parse(raw);
+      const fresh = seed();
+      db.settings = { ...fresh.settings, ...db.settings, token: db.settings?.token || fresh.settings.token };
+      db.questions ??= fresh.questions;
+      db.attempts ??= [];
+      return db;
+    }
   } catch { /* datos corruptos → se regeneran */ }
   const db = seed();
   write(db);
@@ -114,6 +130,17 @@ function clock(db) {
   };
 }
 
+const isMissed = (db, day, unlocked) =>
+  Boolean(db.settings.quiz_enabled) && day < unlocked && !db.opened.some((o) => o.day === day);
+const usedAttempts = (db, day) => db.attempts.filter((a) => a.day === day && a.finished_at).length;
+
+function quizStatus(db) {
+  const used = {};
+  for (const a of db.attempts) if (a.finished_at) used[a.day] = (used[a.day] || 0) + 1;
+  const { quiz_enabled, quiz_count, quiz_attempts } = db.settings;
+  return { enabled: Boolean(quiz_enabled), count: quiz_count, attempts: quiz_attempts, has_questions: db.questions.length > 0, used };
+}
+
 export const demoApi = {
   demo: true,
 
@@ -127,12 +154,56 @@ export const demoApi = {
       ...c,
       settings: { partner_name, sender_name, welcome_text, theme, year },
       doors: db.doors.map(({ day, size, color, shape, icon, special }) => ({ day, size, color, shape, icon, special })),
+      quiz: quizStatus(db),
       content: db.doors
-        .filter((d) => d.day <= c.unlocked_day)
+        .filter((d) => d.day <= c.unlocked_day && !isMissed(db, d.day, c.unlocked_day))
         .map(({ day, title, message, image_url, photos, voucher, link, audio_url }) =>
           ({ day, title, message, image_url, photos, voucher, link, audio_url })),
       opened: db.opened,
     };
+  },
+
+  async startQuiz(token, day) {
+    await sleep(200);
+    const db = read();
+    if (token !== db.settings.token) throw new ApiError('invalid_token', 'Este enlace no es válido.');
+    if (!isMissed(db, day, clock(db).unlocked_day)) throw new ApiError('not_missed', 'Esta puerta ya está abierta.');
+    const used = usedAttempts(db, day);
+    if (used >= db.settings.quiz_attempts) throw new ApiError('no_attempts', 'Ya no quedan intentos para esta puerta.');
+    let attempt = db.attempts.find((a) => a.day === day && !a.finished_at);
+    if (attempt && !attempt.question_ids.every((id) => db.questions.some((q) => q.id === id))) {
+      db.attempts = db.attempts.filter((a) => a !== attempt);
+      attempt = null;
+    }
+    if (!attempt) {
+      if (!db.questions.length) throw new ApiError('no_questions', 'Todavía no hay preguntas preparadas.');
+      const ids = [...db.questions].sort(() => Math.random() - 0.5).slice(0, db.settings.quiz_count).map((q) => q.id);
+      attempt = { id: crypto.randomUUID(), day, question_ids: ids, created_at: new Date().toISOString(), finished_at: null, passed: null, correct_count: null };
+      db.attempts.push(attempt);
+      write(db);
+    }
+    return {
+      attempt_id: attempt.id,
+      day,
+      attempts_left: db.settings.quiz_attempts - used,
+      questions: attempt.question_ids.map((id) => db.questions.find((q) => q.id === id))
+        .map(({ id, question, options }) => ({ id, question, options })),
+    };
+  },
+
+  async submitQuiz(token, attemptId, answers) {
+    await sleep(300);
+    const db = read();
+    if (token !== db.settings.token) throw new ApiError('invalid_token', 'Este enlace no es válido.');
+    const attempt = db.attempts.find((a) => a.id === attemptId);
+    if (!attempt || attempt.finished_at) throw new ApiError('attempt_closed', 'Ese test ya se envió.');
+    const total = attempt.question_ids.length;
+    const correct = attempt.question_ids.filter((id, i) => db.questions.find((q) => q.id === id)?.correct === answers[i]).length;
+    const passed = total > 0 && correct === total;
+    Object.assign(attempt, { finished_at: new Date().toISOString(), passed, correct_count: correct });
+    if (passed && !db.opened.some((o) => o.day === attempt.day)) db.opened.push({ day: attempt.day, opened_at: new Date().toISOString() });
+    write(db);
+    return { day: attempt.day, passed, correct, total, attempts_left: Math.max(0, db.settings.quiz_attempts - usedAttempts(db, attempt.day)) };
   },
 
   async serverTime() {
@@ -144,6 +215,7 @@ export const demoApi = {
     const db = read();
     if (token !== db.settings.token) throw new ApiError('invalid_token', 'Este enlace no es válido.');
     if (day > clock(db).unlocked_day) throw new ApiError('door_locked', 'Esa puerta todavía está cerrada.');
+    if (isMissed(db, day, clock(db).unlocked_day)) throw new ApiError('door_missed', 'Esa puerta se cerró: solo se recupera con el test.');
     if (!db.opened.some((o) => o.day === day)) {
       db.opened.push({ day, opened_at: new Date().toISOString() });
       write(db);
@@ -171,7 +243,32 @@ export const demoApi = {
   async loadAdmin() {
     await sleep(200);
     const db = read();
-    return { settings: clone(db.settings), doors: clone(db.doors), opened: clone(db.opened), clock: clock(db) };
+    return {
+      settings: clone(db.settings), doors: clone(db.doors), opened: clone(db.opened), clock: clock(db),
+      quizReady: true, questions: clone(db.questions), attempts: clone(db.attempts),
+    };
+  },
+
+  async saveQuestions(rows, deletedIds = []) {
+    await sleep(150);
+    const db = read();
+    let next = Math.max(0, ...db.questions.map((q) => q.id)) + 1;
+    db.questions = rows.map((r) => ({ ...clone(r), id: r.id || next++ }))
+      .filter((q) => !deletedIds.includes(q.id));
+    write(db);
+    return clone(db.questions);
+  },
+
+  async forgiveDoor(day) {
+    const db = read();
+    if (!db.opened.some((o) => o.day === day)) db.opened.push({ day, opened_at: new Date().toISOString() });
+    write(db);
+  },
+
+  async resetAttempts(day) {
+    const db = read();
+    db.attempts = db.attempts.filter((a) => a.day !== day);
+    write(db);
   },
 
   async saveDoors(rows) {

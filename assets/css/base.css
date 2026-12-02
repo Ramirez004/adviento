@@ -200,6 +200,39 @@ button { font: inherit; color: inherit; }
 .door.is-shake { animation: shake .45s ease; }
 .door.is-new { animation: door-pop 1s var(--ease-spring); }
 
+/* no la abrió en su día: se apaga y lleva un sello; se recupera con el test */
+.door.is-missed .door__leaf,
+.door.is-missed .door__medal { filter: saturate(.5) brightness(.78); }
+.door.is-lost .door__leaf,
+.door.is-lost .door__medal { filter: grayscale(.9) brightness(.5); }
+.door.is-lost .door__frame { border-style: dashed; }
+.door__seal {
+  position: absolute; z-index: 4; right: 5cqmin; bottom: 5cqmin;
+  width: max(24px, 24cqmin); height: max(24px, 24cqmin);
+  display: grid; place-items: center; border-radius: 50%; pointer-events: none;
+  font-size: max(14px, 13cqmin); color: #4a1220; background: var(--gold-grad);
+  box-shadow: 0 3px 8px rgba(20, 0, 6, .45), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 2px rgba(255, 255, 255, .2);
+  animation: seal-pulse 2.6s ease-in-out infinite;
+}
+.door__seal .ico { display: block; }
+.door__seal--lost {
+  color: #e9dde0; background: linear-gradient(155deg, #6f5a5f, #34252a);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18);
+  animation: none;
+}
+.door.size-2x2 .door__seal { width: max(30px, 17cqmin); height: max(30px, 17cqmin); font-size: max(17px, 9cqmin); }
+.door.shape-circle .door__seal { right: 50%; transform: translateX(50%); bottom: 4cqmin; }
+.door__stamp {
+  position: absolute; z-index: 5; top: -7px; left: 50%; transform: translateX(-50%);
+  padding: 3px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  background: var(--wine); color: var(--gold-soft); box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
+  font-size: 10px; font-weight: 800; letter-spacing: .14em;
+}
+.door__stamp--lost { background: #34252a; color: #cbbcc0; }
+@media (hover: hover) {
+  .door.is-missed:not(.is-opening):hover .door__leaf { transform: rotateY(-4deg); }
+}
+
 /* entrada escalonada */
 .grid.is-entering .door {
   animation: door-in .7s var(--ease-spring) both;
@@ -358,6 +391,77 @@ button { font: inherit; color: inherit; }
 .gallery__item img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease-out); }
 .gallery__item:hover img { transform: scale(1.05); }
 
+/* -------------------------------------------- test (puerta perdida) -- */
+.modal__dialog.quiz { width: min(480px, 100%); padding: 0; }
+.quiz__box {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 34px clamp(18px, 5vw, 30px) 26px;
+}
+.quiz__seal {
+  display: grid; place-items: center; width: 78px; height: 78px; margin-bottom: 14px; border-radius: 50%;
+  font-size: 38px; color: #4a1220; background: var(--gold-grad);
+  box-shadow: 0 12px 26px -12px rgba(184, 134, 43, .95), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 5px rgba(255, 255, 255, .18);
+  animation: seal-in .7s var(--ease-spring) both;
+}
+.quiz__seal .ico { display: block; }
+.quiz__seal.is-lost { color: #f1e6e8; background: linear-gradient(155deg, #8a7177, #3f2c31); box-shadow: 0 12px 26px -12px rgba(30, 10, 16, .8), inset 0 1px 0 rgba(255, 255, 255, .2); }
+.quiz__seal.is-win { animation: seal-in .7s var(--ease-spring) both, seal-pulse 2.4s .8s ease-in-out infinite; }
+.quiz__title {
+  margin: .25em 0 .45em; font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(1.6rem, 6vw, 2rem); line-height: 1.1; letter-spacing: -.01em; text-wrap: balance;
+}
+.quiz__text { margin: 0 0 .7em; max-width: 38ch; font-size: 1.02rem; line-height: 1.6; }
+.quiz__text--strong { font-weight: 700; color: var(--wine); }
+.quiz__warn {
+  display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 0; padding: 11px 14px;
+  border-radius: 14px; text-align: left; font-size: .92rem; line-height: 1.45;
+  background: #fff1cf; color: #6b4a1a;
+}
+.quiz__warn .ico { font-size: 1.35em; margin-top: -.05em; }
+.quiz__note {
+  margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; font-size: .9rem; line-height: 1.45;
+  background: color-mix(in srgb, var(--primary) 7%, white); color: var(--ink-soft);
+}
+.quiz__note--small { margin-top: 12px; padding: 0; background: none; font-size: .82rem; }
+.quiz__main { width: 100%; margin-top: 22px; }
+
+.quiz__progress { display: flex; gap: 6px; width: 100%; padding-right: 48px; margin: -6px 0 22px; }
+.quiz__progress span { flex: 1; height: 5px; border-radius: 9px; background: color-mix(in srgb, var(--primary) 14%, white); transition: background-color .3s; }
+.quiz__progress .is-done { background: var(--primary); }
+.quiz__progress .is-current { background: var(--gold); }
+.quiz__question {
+  margin: .35em 0 1em; font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(1.3rem, 5vw, 1.6rem); line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere;
+}
+.quiz__options { display: grid; gap: 10px; width: 100%; }
+.quiz__option {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px;
+  border: 0; border-radius: 16px; text-align: left; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere;
+  background: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(109, 26, 43, .16), 0 2px 6px -3px rgba(20, 0, 6, .22);
+  transition: box-shadow .2s, background-color .2s, transform .25s var(--ease-spring);
+}
+.quiz__option:active { transform: scale(.98); }
+.quiz__option:focus-visible { outline: 3px solid var(--gold-soft); outline-offset: 2px; }
+.quiz__option[aria-checked="true"] {
+  background: color-mix(in srgb, var(--primary) 8%, white);
+  box-shadow: inset 0 0 0 2px var(--primary), 0 8px 18px -12px var(--primary);
+}
+@media (hover: hover) {
+  .quiz__option:hover { box-shadow: inset 0 0 0 1.5px rgba(109, 26, 43, .42), 0 4px 10px -5px rgba(20, 0, 6, .25); }
+  .quiz__option[aria-checked="true"]:hover { box-shadow: inset 0 0 0 2px var(--primary), 0 8px 18px -12px var(--primary); }
+}
+.quiz__letter {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  font-size: .85rem; font-weight: 800;
+  background: color-mix(in srgb, var(--primary) 10%, white); color: var(--primary);
+  transition: background-color .2s, color .2s;
+}
+.quiz__option[aria-checked="true"] .quiz__letter { background: var(--primary); color: var(--primary-ink); }
+.quiz__nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 22px; }
+.quiz__nav .btn--primary { min-width: 9.5em; margin-left: auto; }
+.quiz__nav .btn--ghost { color: var(--ink-soft); }
+
 /* ------------------------------------------------------------- visor -- */
 .lightbox {
   position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 56px 12px;
@@ -399,6 +503,8 @@ button { font: inherit; color: inherit; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes modal-out { to { opacity: 0; transform: translateY(10px) scale(.95); } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes seal-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.09; } }
+@keyframes seal-in { from { opacity: 0; transform: scale(.4) rotate(-25deg); } to { opacity: 1; transform: none; } }
 @keyframes inside-glow {
   0% { filter: brightness(.7); }
   55% { filter: brightness(1.25); }

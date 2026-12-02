@@ -54,6 +54,7 @@
       <button role="tab" type="button" id="tabbtn-doors" aria-controls="tab-doors" aria-selected="true">Configurar regalos</button>
       <button role="tab" type="button" id="tabbtn-settings" aria-controls="tab-settings" aria-selected="false">Ajustes generales</button>
       <button role="tab" type="button" id="tabbtn-preview" aria-controls="tab-preview" aria-selected="false">Vista previa</button>
+      <button role="tab" type="button" id="tabbtn-quiz" aria-controls="tab-quiz" aria-selected="false">Test</button>
     </nav>
 
     <!-- ---------- Configurar regalos ---------- -->
@@ -201,6 +202,54 @@
         <h3>Puertas que ya abrió</h3>
         <ul class="opened-list" id="opened-list"></ul>
         <button class="btn btn--ghost btn--sm" type="button" id="reset-opened">Reiniciar registro</button>
+      </div>
+    </section>
+
+    <!-- ---------- Test (puertas perdidas) ---------- -->
+    <section class="panel" id="tab-quiz" role="tabpanel" aria-labelledby="tabbtn-quiz" hidden>
+      <div class="quiz-admin">
+        <p class="notice" id="q-setup" hidden>
+          Para usar el test falta actualizar la base de datos: abre Supabase → SQL Editor, pega el archivo
+          <b>supabase/schema.sql</b> completo y dale a Run. Después recarga este panel.
+        </p>
+
+        <fieldset class="card" id="q-settings">
+          <legend>Puertas perdidas</legend>
+          <label class="switch"><input type="checkbox" id="q-enabled"> Cerrar las puertas que no abra a tiempo</label>
+          <p class="hint">Si no abre una puerta el mismo día, a medianoche se cierra con llave. Solo la recupera acertando todas las preguntas de un test sobre ustedes. Si falla y no le quedan intentos, ni modo.</p>
+          <div class="quiz-admin__row">
+            <label class="field"><span>Preguntas por test</span>
+              <select id="q-count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            </label>
+            <label class="field"><span>Intentos por puerta</span>
+              <select id="q-attempts"><option>1</option><option>2</option><option>3</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <button class="btn btn--primary btn--sm" type="button" id="q-save-settings">Guardar</button>
+            <span class="upload__status" id="q-settings-status" role="status"></span>
+          </div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Preguntas</legend>
+          <p class="hint">Cada test elige preguntas al azar de esta lista. Marca con el círculo la respuesta correcta: ella nunca la ve, el servidor es quien corrige.</p>
+          <div class="qlist" id="q-list"></div>
+          <div class="row">
+            <button class="btn btn--soft btn--sm" type="button" id="q-add">+ Añadir pregunta</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="q-try">Probar el test</button>
+          </div>
+          <div class="row qsave">
+            <button class="btn btn--gold btn--sm" type="button" id="q-save" disabled>Guardar preguntas</button>
+            <span class="upload__status" id="q-status" role="status"></span>
+          </div>
+        </fieldset>
+
+        <div class="card">
+          <h3>Puertas por recuperar</h3>
+          <p class="hint qmissed-hint" id="q-missed-hint"></p>
+          <ul class="opened-list qmissed" id="q-missed"></ul>
+        </div>
       </div>
     </section>
 

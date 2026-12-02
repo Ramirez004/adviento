@@ -23,7 +23,7 @@ export const ICONS = [
 ].map(([key, label]) => ({ key, label }));
 
 // Iconos que se usan en la interfaz aunque no estén en el selector.
-const EXTRA = ['lock', 'mail', 'cloud-snow', 'microphone'];
+const EXTRA = ['lock', 'mail', 'cloud-snow', 'microphone', 'lock-open', 'lock-question', 'mood-sad', 'hourglass', 'trash'];
 const KEYS = new Set([...ICONS.map((i) => i.key), ...EXTRA]);
 
 // Puertas guardadas antes con emoji → icono equivalente (no hace falta migrar la base de datos).
