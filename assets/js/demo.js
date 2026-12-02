@@ -2,8 +2,8 @@
 // Solo se activa mientras config.js tenga los valores de ejemplo.
 // Con ?demo-day=14 en la URL puedes simular que hoy es 14 de diciembre.
 
-import { ApiError } from './errors.js';
-import { computeUnlockedDay, unlockAtMs } from './dates.js';
+import { ApiError } from './errors.js?v=2';
+import { computeUnlockedDay, unlockAtMs } from './dates.js?v=2';
 
 const KEY = 'advent-demo-v2';
 const ADMIN_FLAG = 'advent-demo-admin';

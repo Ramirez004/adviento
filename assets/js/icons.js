@@ -2,7 +2,7 @@
 // servidos desde jsDelivr y pintados con CSS mask para que tomen el color
 // de cada puerta. En la base de datos se guarda solo el nombre (≤ 16 letras).
 
-import { h } from './dom.js';
+import { h } from './dom.js?v=2';
 
 const BASE = 'https://cdn.jsdelivr.net/npm/@tabler/icons@3.55.0/icons/outline/';
 

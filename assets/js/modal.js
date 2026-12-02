@@ -1,9 +1,9 @@
 // Modal con el contenido de una puerta + visor de fotos.
 
-import { h, safeUrl, svgIcon } from './dom.js';
-import { dayLabel } from './dates.js';
-import { colorProps } from './doors.js';
-import { iconEl } from './icons.js';
+import { h, safeUrl, svgIcon } from './dom.js?v=2';
+import { dayLabel } from './dates.js?v=2';
+import { colorProps } from './doors.js?v=2';
+import { iconEl } from './icons.js?v=2';
 
 // Detecta YouTube / Spotify para incrustarlos; cualquier otra URL es un botón.
 export function parseMediaLink(value) {

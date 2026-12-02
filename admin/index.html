@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
-  <link rel="stylesheet" href="../assets/css/base.css">
-  <link rel="stylesheet" href="../assets/css/admin.css">
+  <link rel="stylesheet" href="../assets/css/base.css?v=2">
+  <link rel="stylesheet" href="../assets/css/admin.css?v=2">
   <meta name="theme-color" content="#140b0e">
   <script>
     // Modo oscuro por defecto (se recuerda lo que elijas). Va aquí para que no parpadee.
@@ -282,6 +282,21 @@
     </div>
   </div>
 
-  <script type="module" src="../assets/js/admin.js"></script>
+  <script>
+    // Si el código no llega a arrancar (sin conexión, o el navegador mezcló archivos
+    // viejos de su caché), ofrece recargar en vez de quedarse "Cargando…" para siempre.
+    setTimeout(function () {
+      if (window.__adventStarted) return;
+      var box = document.createElement('div');
+      box.id = 'boot-stuck';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:10px 10px 10px 18px;border-radius:16px;background:#2b0b13;color:#fff;font:600 15px/1.35 system-ui,-apple-system,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,.45)';
+      box.innerHTML = '<span>Está tardando más de la cuenta.</span><button type="button" style="flex:none;padding:9px 16px;border:0;border-radius:999px;background:#f6dc8d;color:#2b0b13;font:inherit;cursor:pointer">Recargar</button>';
+      box.querySelector('button').onclick = function () { location.reload(); };
+      document.body.appendChild(box);
+    }, 12000);
+  </script>
+  <!-- Al cambiar cualquier JS o CSS, sube ?v= en TODOS los imports y enlaces (mismo número en todos). -->
+  <script type="module" src="../assets/js/admin.js?v=2"></script>
 </body>
 </html>

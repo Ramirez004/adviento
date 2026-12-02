@@ -1,26 +1,48 @@
 // Capa de datos. Usa Supabase si config.js está rellenado; si no, el
 // backend de demostración (localStorage) para poder probar el diseño.
 
-import { CONFIG } from './config.js';
-import { ApiError, toApiError } from './errors.js';
-import { demoApi } from './demo.js';
+import { CONFIG } from './config.js?v=2';
+import { ApiError, toApiError } from './errors.js?v=2';
+import { demoApi } from './demo.js?v=2';
 
 export const IS_DEMO =
   !CONFIG.SUPABASE_URL || CONFIG.SUPABASE_URL.includes('TU-PROYECTO') ||
   !CONFIG.SUPABASE_ANON_KEY || CONFIG.SUPABASE_ANON_KEY.startsWith('TU-');
 
-const SUPABASE_ESM = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+// Versión fija: con "@2" el CDN sirve siempre la última y una actualización
+// suya podría romper la página sin que cambiemos nada.
+const SUPABASE_ESM = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 const BUCKET = CONFIG.STORAGE_BUCKET || 'advent';
+const REQUEST_TIMEOUT_MS = 20000;
 const clients = {};
+
+// Ninguna petición se queda esperando para siempre (las subidas de archivos, sí:
+// en un celular lento pueden tardar).
+function fetchWithTimeout(input, init = {}) {
+  const url = typeof input === 'string' ? input : input?.url || '';
+  if (init.signal || url.includes('/storage/v1/') || typeof AbortSignal?.timeout !== 'function') return fetch(input, init);
+  return fetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+}
 
 async function client(kind) {
   if (clients[kind]) return clients[kind];
   const { createClient } = await import(SUPABASE_ESM);
-  clients[kind] = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY,
-    kind === 'admin'
-      ? { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'advent-admin-auth' } }
-      : { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  clients[kind] = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+    global: { fetch: fetchWithTimeout },
+    auth: kind === 'admin'
+      ? { persistSession: true, autoRefreshToken: true, storageKey: 'advent-admin-auth' }
+      : { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   return clients[kind];
+}
+
+/** Rechaza si la promesa tarda más de `ms` (p. ej. la sesión guardada no responde). */
+export function withTimeout(promise, ms = REQUEST_TIMEOUT_MS) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new ApiError('timeout', 'La conexión está tardando demasiado. Inténtalo de nuevo.')), ms); }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 // Diferencia entre el reloj del servidor y el del dispositivo (compensando

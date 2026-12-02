@@ -4,11 +4,11 @@
 // Modo "practice" (solo panel admin): corrige en el navegador con las
 // preguntas locales y no gasta intentos.
 
-import { h } from './dom.js';
-import { iconEl } from './icons.js';
-import { dayLabel } from './dates.js';
-import { createModalShell } from './modal.js';
-import { confetti } from './effects.js';
+import { h } from './dom.js?v=2';
+import { iconEl } from './icons.js?v=2';
+import { dayLabel } from './dates.js?v=2';
+import { createModalShell } from './modal.js?v=2';
+import { confetti } from './effects.js?v=2';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 

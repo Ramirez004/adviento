@@ -1,13 +1,13 @@
 // Vista pública del calendario (/?c=TOKEN)
 
-import { api, IS_DEMO } from './api.js';
-import { $, $$, h, toast } from './dom.js';
-import { dayLabel, pad2, splitDuration } from './dates.js';
-import { renderGrid, playOpen, shake, arrangeDoors } from './doors.js';
-import { openDoorModal } from './modal.js';
-import { openQuizModal } from './quiz.js';
-import { startSnow, celebrate, reducedMotion } from './effects.js';
-import { iconEl, preloadIcons } from './icons.js';
+import { api, IS_DEMO } from './api.js?v=2';
+import { $, $$, h, toast } from './dom.js?v=2';
+import { dayLabel, pad2, splitDuration } from './dates.js?v=2';
+import { renderGrid, playOpen, shake, arrangeDoors } from './doors.js?v=2';
+import { openDoorModal } from './modal.js?v=2';
+import { openQuizModal } from './quiz.js?v=2';
+import { startSnow, celebrate, reducedMotion } from './effects.js?v=2';
+import { iconEl, preloadIcons } from './icons.js?v=2';
 
 const params = new URLSearchParams(location.search);
 const token = (params.get('c') || (IS_DEMO ? 'demo' : '')).trim();
@@ -321,6 +321,8 @@ function showState(kind, err) {
 }
 
 async function boot() {
+  window.__adventStarted = true; // el aviso de "está tardando" del HTML ya no hace falta
+  document.getElementById('boot-stuck')?.remove();
   startSnow($('#snow'));
   if (IS_DEMO || isPreview) {
     document.body.append(h('div', { class: 'badge-demo', text: IS_DEMO ? 'Modo demo' : 'Vista previa · no cuenta aperturas' }));

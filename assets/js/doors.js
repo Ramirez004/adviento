@@ -1,9 +1,9 @@
 // Render compartido de las puertas (vista pública y vista previa del admin).
 
-import { h, svgIcon } from './dom.js';
-import { dayLabel } from './dates.js';
-import { reducedMotion } from './effects.js';
-import { iconEl, iconKey, bowSvg } from './icons.js';
+import { h, svgIcon } from './dom.js?v=2';
+import { dayLabel } from './dates.js?v=2';
+import { reducedMotion } from './effects.js?v=2';
+import { iconEl, iconKey, bowSvg } from './icons.js?v=2';
 
 export const PALETTE = [
   { key: 'red', label: 'Rojo', swatch: '#c8102e' },

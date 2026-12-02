@@ -1,15 +1,15 @@
 // Panel de administración (/admin)
 
-import { api, IS_DEMO } from './api.js';
-import { CONFIG } from './config.js';
-import { $, $$, h, toast, svgIcon } from './dom.js';
-import { dayLabel, formatDateTime } from './dates.js';
-import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOpen, shake, arrangeDoors, totalCells } from './doors.js';
-import { openDoorModal, parseMediaLink } from './modal.js';
-import { openQuizModal } from './quiz.js';
-import { compressImage } from './image.js';
-import { celebrate, reducedMotion } from './effects.js';
-import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js';
+import { api, IS_DEMO, withTimeout } from './api.js?v=2';
+import { CONFIG } from './config.js?v=2';
+import { $, $$, h, toast, svgIcon } from './dom.js?v=2';
+import { dayLabel, formatDateTime } from './dates.js?v=2';
+import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOpen, shake, arrangeDoors, totalCells } from './doors.js?v=2';
+import { openDoorModal, parseMediaLink } from './modal.js?v=2';
+import { openQuizModal } from './quiz.js?v=2';
+import { compressImage } from './image.js?v=2';
+import { celebrate, reducedMotion } from './effects.js?v=2';
+import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js?v=2';
 
 const FIELDS = ['day', 'title', 'message', 'image_url', 'photos', 'voucher', 'link', 'audio_url', 'size', 'color', 'shape', 'icon', 'special'];
 const THEMES = ['#b3123a', '#8e1c32', '#c8102e', '#1f5f45', '#b8862b', '#2f3e75'];
@@ -110,15 +110,15 @@ async function onLogin(event) {
   btn.disabled = true;
   btn.textContent = 'Entrando…';
   try {
-    await api.signIn(email, password);
-    if (!(await api.isAdmin())) {
+    await withTimeout(api.signIn(email, password));
+    if (!(await withTimeout(api.isAdmin()))) {
       await api.signOut();
       throw new Error('Tu usuario existe pero no es administrador. Añádelo a la tabla "admins" (paso 4 del README).');
     }
     $('#login-password').value = '';
     await start();
   } catch (err) {
-    $('#login-error').textContent = err.message || 'No se pudo entrar.';
+    showLogin(err.message || 'No se pudo entrar.'); // si falló al cargar, vuelve a mostrar el formulario con el error
   } finally {
     btn.disabled = false;
     btn.textContent = 'Entrar';
@@ -129,7 +129,7 @@ async function onLogin(event) {
 async function start() {
   $('#login').hidden = true;
   $('#loading').hidden = false;
-  const data = await api.loadAdmin();
+  const data = await withTimeout(api.loadAdmin());
   state.settings = data.settings;
   state.opened = data.opened || [];
   state.clock = data.clock;
@@ -1215,10 +1215,12 @@ function bindEvents() {
 }
 
 async function boot() {
+  window.__adventStarted = true; // el aviso de "está tardando" del HTML ya no hace falta
+  document.getElementById('boot-stuck')?.remove();
   bindEvents();
   try {
-    const user = await api.currentUser();
-    if (user && (await api.isAdmin())) { await start(); return; }
+    const user = await withTimeout(api.currentUser());
+    if (user && (await withTimeout(api.isAdmin()))) { await start(); return; }
     showLogin();
   } catch (err) {
     showLogin(err.message);
