@@ -3,7 +3,7 @@
 import { api, IS_DEMO } from './api.js';
 import { $, $$, h, toast } from './dom.js';
 import { dayLabel, pad2, splitDuration } from './dates.js';
-import { renderGrid, playOpen, shake } from './doors.js';
+import { renderGrid, playOpen, shake, shuffledOrder } from './doors.js';
 import { openDoorModal } from './modal.js';
 import { startSnow, celebrate, reducedMotion } from './effects.js';
 import { iconEl, preloadIcons } from './icons.js';
@@ -196,6 +196,14 @@ document.addEventListener('visibilitychange', () => {
 const LETTER_HOLD_MS = 3700;
 const LETTER_SKIP_MS = 2400;
 
+function scrollToDoor(el) {
+  if (!el.isConnected || window.scrollY > 40) return; // si ella ya se movió, no la arrastra
+  const r = el.getBoundingClientRect();
+  const top = 90; // barra de la cuenta atrás
+  if (r.top >= top && r.bottom <= window.innerHeight - 16) return;
+  window.scrollTo({ top: window.scrollY + r.top - (window.innerHeight - r.height) / 2, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
 function enter() {
   if (state.entered) return;
   if (!state.data) { els.hint.textContent = 'Un segundito, estoy preparando tus puertas…'; return; }
@@ -211,8 +219,10 @@ function enter() {
     render({ stagger: true });
     els.welcome.classList.add('is-leaving');
     setTimeout(() => { els.welcome.hidden = true; }, 1000);
-    const target = els.grid.querySelector('.door.is-today.is-ready') || els.grid.querySelector('.door');
-    target?.focus({ preventScroll: true });
+    const today = els.grid.querySelector('.door.is-today.is-ready');
+    (today || els.grid.querySelector('.door'))?.focus({ preventScroll: true });
+    // Las puertas están mezcladas: si la de hoy queda fuera de la pantalla, la acerca.
+    if (today) setTimeout(() => scrollToDoor(today), reducedMotion() ? 0 : 1400);
   };
   if (reducedMotion()) { setTimeout(showDoors, 50); return; }
   setTimeout(showDoors, LETTER_HOLD_MS);
@@ -250,6 +260,7 @@ async function boot() {
     ingest(data);
     applySettings(data.settings);
     preloadIcons([...state.doors.map((d) => d.icon), 'gift', 'cake', 'christmas-tree']);
+    shuffledOrder(state.doors); // calcula la mezcla mientras ella ve el sobre
     els.enter.disabled = false;
     els.enter.removeAttribute('aria-busy');
     els.enter.textContent = 'Toca para entrar';

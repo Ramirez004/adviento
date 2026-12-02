@@ -123,8 +123,97 @@ export function createDoor(raw, { state = 'locked', isToday = false, index = 0, 
   return btn;
 }
 
+// ------------------------------------------------ orden desordenado --
+// Las puertas se colocan mezcladas, como en un calendario de verdad. La mezcla
+// es siempre la misma (semilla fija), así que ella las ve en el mismo sitio en
+// cada visita y en cualquier móvil. Se elige, entre miles de mezclas, una
+// que encaje sin huecos en las 4 columnas y que no junte puertas del mismo
+// color ni dos puertas grandes. Solo depende de los TAMAÑOS: cambiar el color
+// o el icono de una puerta no mueve nada; cambiar un tamaño sí recoloca.
+// Para otra mezcla distinta, cambia SHUFFLE_SEED.
+const SHUFFLE_SEED = 24;
+const SHUFFLE_TRIES = 2000;
+const COLS = 4;
+const orderCache = new Map();
+// Colores originales de cada día: se usan solo para repartir bien los colores
+// (así la mezcla no cambia aunque luego personalices el color de una puerta).
+const BASE_COLOR = {
+  1: 'red', 2: 'white', 3: 'gold', 4: 'wine', 5: 'red', 6: 'wine', 7: 'wine', 8: 'white',
+  9: 'red', 10: 'gold', 11: 'gold', 12: 'red', 13: 'white', 14: 'gold', 15: 'red', 16: 'wine',
+  17: 'white', 18: 'red', 19: 'wine', 20: 'gold', 21: 'white', 22: 'wine', 23: 'white', 24: 'red',
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Simula el auto-placement "dense" de CSS Grid y puntúa el resultado (0 = perfecto).
+function layoutScore(order) {
+  const cells = [];
+  const at = (r, c) => cells[r]?.[c];
+  for (const L of order) {
+    const [w0, hgt] = L.size.split('x').map(Number);
+    const w = Math.min(w0, COLS);
+    let done = false;
+    for (let r = 0; !done; r++) {
+      for (let c = 0; c <= COLS - w && !done; c++) {
+        let fits = true;
+        for (let y = r; y < r + hgt && fits; y++) for (let x = c; x < c + w; x++) if (at(y, x)) { fits = false; break; }
+        if (!fits) continue;
+        for (let y = r; y < r + hgt; y++) for (let x = c; x < c + w; x++) (cells[y] ||= [])[x] = L;
+        done = true;
+      }
+    }
+  }
+  let score = 0;
+  for (let r = 0; r < cells.length; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const a = at(r, c);
+      if (!a) { score += 1000; continue; } // hueco
+      for (const b of [at(r, c + 1), at(r + 1, c)]) {
+        if (!b || b === a) continue;
+        if (b.color === a.color) score += 3; // mismo color pegado
+        if (a.size === '2x2' && b.size === '2x2') score += 6; // dos grandes juntas
+      }
+    }
+  }
+  return score;
+}
+
+export function shuffledOrder(doors) {
+  const layouts = doors.map((d) => {
+    const L = normalizeLayout(d);
+    return { day: L.day, size: L.size, color: BASE_COLOR[L.day] || L.color };
+  });
+  const key = layouts.map((L) => `${L.day}:${L.size}`).join('|');
+  if (!orderCache.has(key)) {
+    let best = layouts;
+    let bestScore = Infinity;
+    for (let t = 0; t < SHUFFLE_TRIES && bestScore > 0; t++) {
+      const rnd = mulberry32(SHUFFLE_SEED * 7919 + t);
+      const arr = [...layouts].sort((a, b) => a.day - b.day);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      const s = layoutScore(arr);
+      if (s < bestScore) { best = arr; bestScore = s; }
+    }
+    orderCache.set(key, best.map((L) => L.day));
+  }
+  const byDay = new Map(doors.map((d) => [Number(d.day), d]));
+  return orderCache.get(key).map((day) => byDay.get(day)).filter(Boolean);
+}
+
 /**
- * Pinta la cuadrícula bento.
+ * Pinta la cuadrícula bento (con las puertas mezcladas).
  * doors: [{ day, size, color, shape, icon, special, content? }]
  */
 export function renderGrid(container, doors, {
@@ -133,7 +222,7 @@ export function renderGrid(container, doors, {
   container.replaceChildren();
   const animate = stagger && !reducedMotion();
   container.classList.toggle('is-entering', animate);
-  doors.forEach((door, i) => {
+  shuffledOrder(doors).forEach((door, i) => {
     const state = door.day > unlockedDay ? 'locked' : opened.has(door.day) ? 'opened' : 'ready';
     const el = createDoor(door, { state, isToday: door.day === todayDay, index: i });
     if (highlight === door.day) el.classList.add('is-new');
