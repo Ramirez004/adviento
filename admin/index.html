@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Panel · Calendario de Adviento</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body class="admin">
+  <div class="loading" id="loading">Cargando…</div>
+
+  <!-- ================= LOGIN ================= -->
+  <main class="login" id="login" hidden>
+    <form class="login__card" id="login-form" novalidate>
+      <div class="login__icon" aria-hidden="true">🎄</div>
+      <h1>Panel del calendario</h1>
+      <p>Solo para quien prepara las sorpresas.</p>
+      <label class="field" id="email-field">
+        <span>Correo</span>
+        <input type="email" id="login-email" autocomplete="username" inputmode="email">
+      </label>
+      <label class="field">
+        <span>Contraseña</span>
+        <input type="password" id="login-password" autocomplete="current-password" required>
+      </label>
+      <p class="form-error" id="login-error" role="alert"></p>
+      <button class="btn btn--primary" type="submit" id="login-submit">Entrar</button>
+      <p class="login__demo" id="login-demo" hidden>Modo demo: escribe cualquier contraseña. Los cambios se guardan solo en este navegador.</p>
+    </form>
+  </main>
+
+  <!-- ================= APP ================= -->
+  <div id="admin-app" hidden>
+    <header class="topbar">
+      <div class="topbar__brand">
+        <span aria-hidden="true">🎄</span>
+        <div><strong>Calendario <span class="chip-demo" id="chip-demo" hidden>DEMO</span></strong><small id="topbar-sub">Panel de edición</small></div>
+      </div>
+      <div class="topbar__actions">
+        <a class="btn btn--soft btn--sm" id="open-public" target="_blank" rel="noopener">Ver como ella ↗</a>
+        <button class="btn btn--ghost btn--sm" id="logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Secciones">
+      <button role="tab" type="button" id="tabbtn-doors" aria-controls="tab-doors" aria-selected="true">🎁 Configurar regalos</button>
+      <button role="tab" type="button" id="tabbtn-settings" aria-controls="tab-settings" aria-selected="false">⚙️ Ajustes generales</button>
+      <button role="tab" type="button" id="tabbtn-preview" aria-controls="tab-preview" aria-selected="false">👀 Vista previa</button>
+    </nav>
+
+    <!-- ---------- Configurar regalos ---------- -->
+    <section class="panel" id="tab-doors" role="tabpanel" aria-labelledby="tabbtn-doors">
+      <div class="daypicker" id="daypicker" aria-label="Elige una puerta"></div>
+      <p class="daypicker__legend" id="daypicker-legend"></p>
+
+      <div class="editor">
+        <aside class="editor__preview">
+          <div class="preview-card">
+            <p class="preview-card__title">Vista previa en vivo</p>
+            <div class="preview-mini grid-wrap"><div class="grid" id="door-preview"></div></div>
+            <div class="preview-card__actions">
+              <button class="btn btn--soft btn--sm" type="button" id="preview-anim">▶ Probar apertura</button>
+              <button class="btn btn--gold btn--sm" type="button" id="preview-modal">Ver contenido</button>
+            </div>
+            <p class="preview-card__meta" id="door-meta"></p>
+          </div>
+        </aside>
+
+        <form class="editor__form" id="door-form" novalidate>
+          <h2 id="editor-title">Puerta 1</h2>
+
+          <fieldset class="card">
+            <legend>Contenido</legend>
+            <label class="field">
+              <span>Título <small>(opcional)</small></span>
+              <input id="f-title" maxlength="120" placeholder="Ej.: Una canción para hoy">
+            </label>
+            <label class="field">
+              <span>Descripción / mensaje</span>
+              <textarea id="f-message" rows="7" maxlength="5000" placeholder="Escribe aquí lo que quieres que lea al abrir la puerta…"></textarea>
+              <small class="counter" id="f-message-count"></small>
+            </label>
+            <div class="field">
+              <span>Imagen del regalo</span>
+              <div class="upload" id="image-upload">
+                <img id="image-thumb" alt="Imagen actual del regalo" hidden>
+                <div class="upload__empty" id="image-empty">📷 Toca para subir una foto<br><small>Se ajusta a 1200 px y se comprime a WebP antes de subir</small></div>
+                <input type="file" accept="image/*" id="f-image" class="upload__input" aria-label="Subir imagen del regalo">
+              </div>
+              <div class="upload__actions">
+                <button class="btn btn--ghost btn--sm" type="button" id="image-remove" hidden>Quitar imagen</button>
+                <span class="upload__status" id="image-status" role="status"></span>
+              </div>
+            </div>
+            <div class="field">
+              <span>Galería <small>(hasta 6 fotos · ideal para la puerta 24)</small></span>
+              <div class="photos" id="photos"></div>
+              <input type="file" accept="image/*" multiple id="f-photos" hidden>
+              <span class="upload__status" id="photos-status" role="status"></span>
+            </div>
+          </fieldset>
+
+          <fieldset class="card">
+            <legend>Extras opcionales</legend>
+            <label class="field">
+              <span>🎟️ Vale por…</span>
+              <input id="f-voucher" maxlength="200" placeholder="Ej.: Una cena sorpresa en tu sitio favorito">
+            </label>
+            <label class="field">
+              <span>🎵 Enlace de música o vídeo</span>
+              <input id="f-link" type="url" inputmode="url" placeholder="https://open.spotify.com/track/…  o  https://youtu.be/…">
+              <small class="hint" id="f-link-hint">YouTube y Spotify se reproducen dentro del calendario; otros enlaces se abren aparte.</small>
+            </label>
+            <div class="field">
+              <span>🎙️ Nota de voz</span>
+              <div class="voice">
+                <audio id="audio-player" controls preload="metadata" hidden></audio>
+                <div class="voice__actions">
+                  <button class="btn btn--soft btn--sm" type="button" id="record-btn">● Grabar</button>
+                  <label class="btn btn--ghost btn--sm">Subir audio<input type="file" accept="audio/*" id="f-audio" hidden></label>
+                  <button class="btn btn--ghost btn--sm" type="button" id="audio-remove" hidden>Quitar</button>
+                </div>
+                <span class="upload__status" id="audio-status" role="status"></span>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="card">
+            <legend>Diseño de la puerta</legend>
+            <div class="field"><span>Tamaño</span><div class="seg" id="f-size" role="group" aria-label="Tamaño"></div></div>
+            <div class="field"><span>Color</span><div class="swatches" id="f-color" role="group" aria-label="Color"></div></div>
+            <div class="field"><span>Forma</span><div class="seg" id="f-shape" role="group" aria-label="Forma"></div></div>
+            <div class="field">
+              <span>Ícono o emoji</span>
+              <div class="icon-row">
+                <input id="f-icon" maxlength="16" aria-label="Ícono o emoji">
+                <div class="emoji-picks" id="emoji-picks"></div>
+              </div>
+            </div>
+            <label class="field">
+              <span>Puerta especial</span>
+              <select id="f-special">
+                <option value="">Normal</option>
+                <option value="birthday">🎂 Gran día (lazo, etiqueta y confeti)</option>
+                <option value="finale">🎄 Final (doble puerta y confeti)</option>
+              </select>
+            </label>
+          </fieldset>
+        </form>
+      </div>
+    </section>
+
+    <!-- ---------- Ajustes generales ---------- -->
+    <section class="panel" id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings" hidden>
+      <form class="settings" id="settings-form" novalidate>
+        <fieldset class="card">
+          <legend>Textos</legend>
+          <label class="field"><span>Nombre de ella</span><input id="s-partner" maxlength="60" required></label>
+          <label class="field"><span>Tu firma</span><input id="s-sender" maxlength="60" required></label>
+          <label class="field">
+            <span>Mensaje de bienvenida</span>
+            <textarea id="s-welcome" rows="3" maxlength="400"></textarea>
+            <small class="hint">Se muestra en la pantalla del sobre: “<b id="s-preview-line">…</b>”.</small>
+          </label>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Estilo y fechas</legend>
+          <div class="field">
+            <span>Color principal</span>
+            <div class="theme-row"><input type="color" id="s-theme" aria-label="Color principal"><div class="swatches" id="theme-presets"></div></div>
+          </div>
+          <label class="field"><span>Año del calendario</span><input type="number" id="s-year" min="2024" max="2100"></label>
+          <p class="hint">La puerta N se abre el N de diciembre a las 00:00, hora de Bogotá, según el reloj del servidor.</p>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Enlace para ella</legend>
+          <div class="linkbox"><input id="s-link" readonly aria-label="Enlace personal"><button class="btn btn--primary btn--sm" type="button" id="copy-link">Copiar</button></div>
+          <div class="row">
+            <a class="btn btn--soft btn--sm" id="open-link" target="_blank" rel="noopener">Abrir como ella ↗</a>
+            <button class="btn btn--ghost btn--sm" type="button" id="regen-token">Generar enlace nuevo</button>
+          </div>
+          <p class="hint">“Abrir como ella” no cuenta como puerta abierta. Si generas un enlace nuevo, el anterior deja de funcionar.</p>
+        </fieldset>
+        <button class="btn btn--primary" type="submit" id="save-settings">Guardar ajustes</button>
+      </form>
+    </section>
+
+    <!-- ---------- Vista previa ---------- -->
+    <section class="panel" id="tab-preview" role="tabpanel" aria-labelledby="tabbtn-preview" hidden>
+      <div class="card preview-toolbar">
+        <label class="switch"><input type="checkbox" id="unlock-all"> Ver todo desbloqueado</label>
+        <p class="hint" id="server-info"></p>
+      </div>
+      <div class="preview-board"><div class="grid-wrap"><div class="grid" id="preview-grid"></div></div></div>
+      <div class="card">
+        <h3>Puertas que ya abrió</h3>
+        <ul class="opened-list" id="opened-list"></ul>
+        <button class="btn btn--ghost btn--sm" type="button" id="reset-opened">Reiniciar registro</button>
+      </div>
+    </section>
+
+    <div class="savebar" id="savebar">
+      <span class="savebar__status" id="save-status">Todo guardado ✓</span>
+      <div class="savebar__actions">
+        <button class="btn btn--ghost btn--sm" type="button" id="discard-doors" hidden>Descartar</button>
+        <button class="btn btn--gold btn--sm" type="button" id="save-doors" disabled>Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../assets/js/admin.js"></script>
+</body>
+</html>

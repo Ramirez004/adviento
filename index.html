@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#2a0710">
+  <title>Calendario de Adviento 🎁</title>
+  <meta name="description" content="24 puertas, una sorpresa cada día hasta Navidad.">
+  <meta property="og:title" content="Tienes un calendario de adviento esperándote 🎁">
+  <meta property="og:description" content="24 puertas, una sorpresa cada día hasta Navidad.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/public.css">
+</head>
+<body class="public">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+
+  <!-- Pantalla de bienvenida (sobre) -->
+  <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+    <div class="welcome__inner">
+      <p class="welcome__eyebrow">Calendario de Adviento · <span data-year>2026</span></p>
+      <h1 class="welcome__title" id="welcome-title"><span data-partner>Hola</span>,</h1>
+      <p class="welcome__sub"><strong data-sender>alguien</strong> te espera dentro</p>
+      <button class="envelope" id="envelope" type="button" aria-label="Abrir el sobre">
+        <span class="envelope__back"></span>
+        <span class="envelope__letter">24 sorpresas<br>para ti</span>
+        <span class="envelope__front"></span>
+        <span class="envelope__flap"></span>
+        <span class="envelope__seal" aria-hidden="true">♥</span>
+      </button>
+      <p class="welcome__text" data-welcome-text></p>
+      <button class="btn btn--gold welcome__cta" id="enter-btn" type="button" aria-busy="true" disabled>Preparando…</button>
+      <p class="welcome__hint" id="welcome-hint"></p>
+    </div>
+  </section>
+
+  <!-- Mensajes de estado (sin enlace, enlace inválido, error) -->
+  <section class="state" id="state" hidden>
+    <div class="state__card" role="alert">
+      <div class="state__icon" id="state-icon">✉️</div>
+      <h1 id="state-title"></h1>
+      <p id="state-text"></p>
+      <button class="btn btn--primary" id="state-retry" type="button" hidden>Reintentar</button>
+    </div>
+  </section>
+
+  <!-- Calendario -->
+  <div class="app" id="app" aria-hidden="true">
+    <div class="countdown-bar">
+      <div class="countdown" id="countdown" role="timer" aria-live="off">
+        <p class="countdown__label">
+          <small id="cd-kicker">Próxima puerta</small>
+          <span id="cd-text">Cargando…</span>
+        </p>
+        <div class="countdown__units" aria-hidden="true">
+          <span class="cd"><b data-cd="d">00</b><small>días</small></span>
+          <span class="cd"><b data-cd="h">00</b><small>horas</small></span>
+          <span class="cd"><b data-cd="m">00</b><small>min</small></span>
+          <span class="cd"><b data-cd="s">00</b><small>seg</small></span>
+        </div>
+        <span class="sr-only" id="cd-sr"></span>
+      </div>
+    </div>
+
+    <main>
+      <header class="hero">
+        <p class="hero__eyebrow">Diciembre <span data-year>2026</span></p>
+        <h1 class="hero__title">Calendario de Adviento <em>para <span data-partner></span></em></h1>
+        <p class="hero__sub">Una puerta nueva cada día a medianoche. Con amor, <span data-sender></span>.</p>
+        <div class="progress" id="progress">
+          <div class="progress__bar"><span id="progress-fill"></span></div>
+          <p class="progress__text" id="progress-text"></p>
+        </div>
+      </header>
+
+      <section class="calendar" aria-label="Puertas del calendario">
+        <div class="grid-wrap">
+          <div class="grid" id="grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">Hecho a mano con ♥ por <strong data-sender></strong></footer>
+  </div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
