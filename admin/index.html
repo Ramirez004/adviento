@@ -13,6 +13,12 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
   <link rel="stylesheet" href="../assets/css/base.css">
   <link rel="stylesheet" href="../assets/css/admin.css">
+  <meta name="theme-color" content="#140b0e">
+  <script>
+    // Modo oscuro por defecto (se recuerda lo que elijas). Va aquí para que no parpadee.
+    try { document.documentElement.dataset.theme = localStorage.getItem('advent-admin-theme') || 'dark'; }
+    catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
 </head>
 <body class="admin">
   <div class="loading" id="loading">Cargando…</div>
@@ -45,6 +51,7 @@
         <div><strong>Calendario <span class="chip-demo" id="chip-demo" hidden>DEMO</span></strong><small id="topbar-sub">Panel de edición</small></div>
       </div>
       <div class="topbar__actions">
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Cambiar a modo claro" title="Modo claro / oscuro"></button>
         <a class="btn btn--soft btn--sm" id="open-public" target="_blank" rel="noopener">Ver como ella ↗</a>
         <button class="btn btn--ghost btn--sm" id="logout" type="button">Salir</button>
       </div>
@@ -195,7 +202,20 @@
     <section class="panel" id="tab-preview" role="tabpanel" aria-labelledby="tabbtn-preview" hidden>
       <div class="card preview-toolbar">
         <label class="switch"><input type="checkbox" id="unlock-all"> Ver todo desbloqueado</label>
+        <button class="btn btn--soft btn--sm" type="button" id="layout-edit">Editar posiciones</button>
         <p class="hint" id="server-info"></p>
+      </div>
+      <div class="card layout-bar" id="layout-bar" hidden>
+        <p class="layout-bar__hint">
+          <b>Arrastra una puerta encima de otra</b> para cambiarlas de sitio. En el celular: toca una y luego la otra.
+          Los tamaños no cambian y las demás se acomodan solas para que no quede ningún hueco.
+        </p>
+        <div class="row">
+          <button class="btn btn--gold btn--sm" type="button" id="layout-save" disabled>Guardar posiciones</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="layout-cancel">Cancelar</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="layout-auto">Volver a la mezcla automática</button>
+        </div>
+        <p class="hint" id="layout-status" role="status"></p>
       </div>
       <div class="preview-board"><div class="grid-wrap"><div class="grid" id="preview-grid"></div></div></div>
       <div class="card">

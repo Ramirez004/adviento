@@ -3,7 +3,7 @@
 import { api, IS_DEMO } from './api.js';
 import { $, $$, h, toast } from './dom.js';
 import { dayLabel, pad2, splitDuration } from './dates.js';
-import { renderGrid, playOpen, shake, shuffledOrder } from './doors.js';
+import { renderGrid, playOpen, shake, arrangeDoors } from './doors.js';
 import { openDoorModal } from './modal.js';
 import { openQuizModal } from './quiz.js';
 import { startSnow, celebrate, reducedMotion } from './effects.js';
@@ -122,6 +122,7 @@ function render({ stagger = false, highlight = null } = {}) {
     onOpen: openDoor,
     onLocked: lockedDoor,
     onMissed: missedDoor,
+    order: state.data.settings?.door_order,
     stagger,
     highlight,
   });
@@ -335,7 +336,7 @@ async function boot() {
     ingest(data);
     applySettings(data.settings);
     preloadIcons([...state.doors.map((d) => d.icon), 'gift', 'cake', 'christmas-tree']);
-    shuffledOrder(state.doors); // calcula la mezcla mientras ella ve el sobre
+    arrangeDoors(state.doors, data.settings?.door_order); // calcula el orden mientras ella ve el sobre
     els.enter.disabled = false;
     els.enter.removeAttribute('aria-busy');
     els.enter.textContent = 'Toca para entrar';

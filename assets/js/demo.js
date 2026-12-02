@@ -62,6 +62,7 @@ function seed() {
       quiz_enabled: false,
       quiz_count: 3,
       quiz_attempts: 1,
+      door_order: null,
     },
     questions: [
       { id: 1, position: 0, question: '¿Dónde fue nuestra primera cita?', options: ['En el cine', 'En un café', 'En el parque'], correct: 1 },
@@ -149,10 +150,10 @@ export const demoApi = {
     const db = read();
     if (token !== db.settings.token) throw new ApiError('invalid_token', 'Este enlace no es válido.');
     const c = clock(db);
-    const { partner_name, sender_name, welcome_text, theme, year } = db.settings;
+    const { partner_name, sender_name, welcome_text, theme, year, door_order = null } = db.settings;
     return {
       ...c,
-      settings: { partner_name, sender_name, welcome_text, theme, year },
+      settings: { partner_name, sender_name, welcome_text, theme, year, door_order },
       doors: db.doors.map(({ day, size, color, shape, icon, special }) => ({ day, size, color, shape, icon, special })),
       quiz: quizStatus(db),
       content: db.doors

@@ -4,11 +4,11 @@ import { api, IS_DEMO } from './api.js';
 import { CONFIG } from './config.js';
 import { $, $$, h, toast, svgIcon } from './dom.js';
 import { dayLabel, formatDateTime } from './dates.js';
-import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOpen, shake } from './doors.js';
+import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOpen, shake, arrangeDoors, totalCells } from './doors.js';
 import { openDoorModal, parseMediaLink } from './modal.js';
 import { openQuizModal } from './quiz.js';
 import { compressImage } from './image.js';
-import { celebrate } from './effects.js';
+import { celebrate, reducedMotion } from './effects.js';
 import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js';
 
 const FIELDS = ['day', 'title', 'message', 'image_url', 'photos', 'voucher', 'link', 'audio_url', 'size', 'color', 'shape', 'icon', 'special'];
@@ -34,6 +34,8 @@ const state = {
   deletedQ: new Set(),   // ids guardados que se borraron en el editor
   attempts: [],
   qSaving: false,
+  // edición de posiciones (Vista previa)
+  layout: { editing: false, draft: null, auto: false, picked: null },
 };
 
 // ------------------------------------------------------------ helpers --
@@ -639,12 +641,15 @@ async function regenerateToken() {
 }
 
 // ---------------------------------------------------------- vista previa --
-function renderPreviewTab() {
+const previewDoors = () => [...state.doors.values()].sort((a, b) => a.day - b.day)
+  .map((r) => ({ ...normalizeLayout(r), content: cleanRow(r) }));
+
+function renderPreviewTab({ stagger = true } = {}) {
   const unlocked = state.unlockAll ? 24 : state.clock?.unlocked_day ?? 0;
   const opened = new Set(state.opened.map((o) => o.day));
-  const doors = [...state.doors.values()].sort((a, b) => a.day - b.day)
-    .map((r) => ({ ...normalizeLayout(r), content: cleanRow(r) }));
+  const doors = previewDoors();
   const total = state.settings.quiz_attempts || 1;
+  const editing = state.layout.editing;
   // Con el test activado se ve igual que ella: puertas pasadas sin abrir = cerradas.
   const stateOf = quizOn() && !state.unlockAll
     ? (day) => (day > unlocked ? 'locked' : opened.has(day) ? 'opened' : day === unlocked ? 'ready'
@@ -655,18 +660,28 @@ function renderPreviewTab() {
     if (door.special) celebrate(door.special, el);
     openDoorModal(door, { settings: state.settings, note, onClose: () => el.classList.remove('is-opening') });
   };
-  renderGrid($('#preview-grid'), doors, {
+  const grid = $('#preview-grid');
+  renderGrid(grid, doors, {
     unlockedDay: unlocked,
     todayDay: todayDay(),
     opened,
     stateOf,
-    stagger: true,
-    onOpen: (door, el) => show(door, el, 'Vista previa del admin: no cuenta como abierta.'),
-    onMissed: (door, el, mode) => show(door, el, mode === 'lost'
+    order: editing ? state.layout.draft : state.settings.door_order,
+    stagger: stagger && !editing,
+    onOpen: editing ? layoutTap : (door, el) => show(door, el, 'Vista previa del admin: no cuenta como abierta.'),
+    onMissed: editing ? layoutTap : (door, el, mode) => show(door, el, mode === 'lost'
       ? 'Para ella esta puerta está cerrada para siempre (falló el test). Puedes desbloquearla en la pestaña Test.'
       : 'Para ella esta puerta está cerrada: no la abrió a tiempo y tiene que hacer el test.'),
-    onLocked: (door, el) => { shake(el); toast(`Para ella se abre el ${dayLabel(door.day)}. Activa “Ver todo desbloqueado” para probarla.`); },
+    onLocked: editing ? layoutTap : (door, el) => { shake(el); toast(`Para ella se abre el ${dayLabel(door.day)}. Activa “Ver todo desbloqueado” para probarla.`); },
   });
+  grid.classList.toggle('is-editing', editing);
+  if (editing) {
+    for (const el of grid.querySelectorAll('.door')) {
+      el.setAttribute('aria-label', `Puerta ${el.dataset.day}. Toca para moverla.`);
+      el.classList.toggle('is-picked', Number(el.dataset.day) === state.layout.picked);
+    }
+  }
+  renderLayoutBar();
 
   const server = state.clock ? formatDateTime(new Date(serverNow()).toISOString()) : '—';
   $('#server-info').textContent = `Hora del servidor (Bogotá): ${server} · Desbloqueadas hoy: ${state.clock?.unlocked_day ?? 0}/24`;
@@ -677,6 +692,192 @@ function renderPreviewTab() {
       h('strong', { text: `Puerta ${o.day}` }), h('span', { text: formatDateTime(o.opened_at) })))
     : [h('li', { class: 'empty', text: 'Todavía no ha abierto ninguna puerta.' })]));
   $('#reset-opened').hidden = !state.opened.length;
+}
+
+// ------------------------------------------------- editar posiciones --
+// El orden se guarda en settings.door_order. Los tamaños no se tocan: si un
+// cambio dejaría un hueco, arrangeDoors reacomoda las demás para cerrarlo.
+const shownOrder = (order) => arrangeDoors(previewDoors(), order).map((d) => d.day);
+const sameOrder = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+const layoutDirty = () => state.layout.editing && !(state.layout.auto
+  ? !state.settings.door_order
+  : sameOrder(state.layout.draft, state.settings.door_order));
+
+function startLayoutEdit() {
+  state.layout = {
+    editing: true,
+    draft: shownOrder(state.settings.door_order),
+    auto: !state.settings.door_order,
+    picked: null,
+  };
+  renderPreviewTab({ stagger: false });
+  $('#layout-bar').scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+function stopLayoutEdit() {
+  state.layout = { editing: false, draft: null, auto: false, picked: null };
+  renderPreviewTab({ stagger: false });
+}
+
+function cancelLayoutEdit() {
+  if (layoutDirty() && !confirm('¿Descartar los cambios de posición?')) return;
+  stopLayoutEdit();
+}
+
+function renderLayoutBar() {
+  const { editing, picked } = state.layout;
+  $('#layout-bar').hidden = !editing;
+  $('#layout-edit').hidden = editing;
+  if (!editing) return;
+  $('#layout-save').disabled = !layoutDirty();
+  const cells = totalCells(previewDoors());
+  const spare = cells % 4;
+  const notes = [];
+  if (picked) notes.push(`Puerta ${picked} elegida: toca otra para cambiarlas de sitio.`);
+  else notes.push(layoutDirty() ? 'Tienes cambios sin guardar.' : state.layout.auto ? 'Ahora está la mezcla automática.' : 'Sin cambios.');
+  if (spare) notes.push(`Ojo: las puertas suman ${cells} casillas, así que la última fila queda con ${4 - spare} hueco${4 - spare === 1 ? '' : 's'} (cambia algún tamaño en “Configurar regalos” para cerrarla).`);
+  $('#layout-status').textContent = notes.join(' ');
+}
+
+const doorRects = () => new Map($$('#preview-grid .door').map((el) => [el.dataset.day, el.getBoundingClientRect()]));
+
+// Anima las puertas desde donde estaban hasta su nuevo sitio (FLIP).
+function flipFrom(before) {
+  if (reducedMotion()) return;
+  for (const el of $$('#preview-grid .door')) {
+    const a = before.get(el.dataset.day);
+    if (!a) continue;
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+
+function swapDoors(a, b) {
+  if (a === b) return;
+  const order = [...state.layout.draft];
+  const i = order.indexOf(a);
+  const j = order.indexOf(b);
+  if (i < 0 || j < 0) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  const before = doorRects();
+  state.layout.draft = shownOrder(order);
+  state.layout.auto = false;
+  state.layout.picked = null;
+  renderPreviewTab({ stagger: false });
+  flipFrom(before);
+}
+
+let suppressTap = false;
+function layoutTap(door) {
+  if (suppressTap) return;
+  const { picked } = state.layout;
+  if (picked == null) state.layout.picked = door.day;
+  else if (picked === door.day) state.layout.picked = null;
+  else { swapDoors(picked, door.day); return; }
+  for (const el of $$('#preview-grid .door')) el.classList.toggle('is-picked', Number(el.dataset.day) === state.layout.picked);
+  renderLayoutBar();
+}
+
+// Arrastrar con el ratón (en el celular se usa tocar una y luego otra).
+function bindLayoutDrag() {
+  const grid = $('#preview-grid');
+  let drag = null;
+  grid.addEventListener('pointerdown', (e) => {
+    if (!state.layout.editing || e.pointerType === 'touch' || e.button !== 0) return;
+    const el = e.target.closest('.door');
+    if (!el) return;
+    drag = { el, day: Number(el.dataset.day), x: e.clientX, y: e.clientY, id: e.pointerId, started: false, target: null };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.started) {
+      if (Math.hypot(dx, dy) < 6) return;
+      drag.started = true;
+      state.layout.picked = null;
+      grid.querySelector('.is-picked')?.classList.remove('is-picked');
+      drag.el.classList.add('is-dragging');
+      grid.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    drag.el.style.translate = `${dx}px ${dy}px`;
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('#preview-grid .door');
+    const target = under && under !== drag.el ? under : null;
+    if (target !== drag.target) {
+      drag.target?.classList.remove('is-drop');
+      target?.classList.add('is-drop');
+      drag.target = target;
+    }
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.started) return; // fue un clic normal
+    suppressTap = true;
+    setTimeout(() => { suppressTap = false; }, 0);
+    grid.classList.remove('is-dragging');
+    d.target?.classList.remove('is-drop');
+    if (d.target && e.type === 'pointerup') {
+      swapDoors(d.day, Number(d.target.dataset.day)); // anima desde donde la soltaste
+    } else {
+      const from = d.el.style.translate;
+      d.el.classList.remove('is-dragging');
+      d.el.style.translate = '';
+      if (!reducedMotion()) d.el.animate([{ translate: from }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    renderLayoutBar();
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+function autoLayout() {
+  const before = doorRects();
+  state.layout.draft = shownOrder(null);
+  state.layout.auto = true;
+  state.layout.picked = null;
+  renderPreviewTab({ stagger: false });
+  flipFrom(before);
+}
+
+async function saveLayout() {
+  const value = state.layout.auto ? null : [...state.layout.draft];
+  const btn = $('#layout-save');
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+  try {
+    await api.saveSettings({ door_order: value });
+    state.settings.door_order = value;
+    toast('✓ Posiciones guardadas: ella ya las ve así');
+    stopLayoutEdit();
+  } catch (err) {
+    const msg = /door_order/.test(err.message || '') ? 'falta actualizar la base de datos (ejecuta supabase/schema.sql).' : err.message;
+    toast(`No se pudo guardar: ${msg}`);
+    renderLayoutBar();
+  } finally {
+    btn.textContent = 'Guardar posiciones';
+  }
+}
+
+// ------------------------------------------------------------ modo oscuro --
+const THEME_KEY = 'advent-admin-theme';
+function renderThemeToggle() {
+  const dark = document.documentElement.dataset.theme !== 'light';
+  const btn = $('#theme-toggle');
+  btn.replaceChildren(iconEl(dark ? 'sun' : 'moon'));
+  btn.setAttribute('aria-label', dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#140b0e' : '#fbf6ee');
+}
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* modo privado */ }
+  renderThemeToggle();
 }
 
 async function resetOpened() {
@@ -951,7 +1152,7 @@ async function giveBackAttempts(day) {
 function bindEvents() {
   $('#login-form').addEventListener('submit', onLogin);
   $('#logout').addEventListener('click', async () => {
-    if ((dirtyDays().length || questionsDirty()) && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) return;
+    if ((dirtyDays().length || questionsDirty() || layoutDirty()) && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) return;
     await api.signOut();
     location.reload();
   });
@@ -992,6 +1193,14 @@ function bindEvents() {
   $('#unlock-all').addEventListener('change', (e) => { state.unlockAll = e.target.checked; renderPreviewTab(); });
   $('#reset-opened').addEventListener('click', resetOpened);
 
+  $('#layout-edit').addEventListener('click', startLayoutEdit);
+  $('#layout-cancel').addEventListener('click', cancelLayoutEdit);
+  $('#layout-auto').addEventListener('click', autoLayout);
+  $('#layout-save').addEventListener('click', saveLayout);
+  bindLayoutDrag();
+  $('#theme-toggle').addEventListener('click', toggleTheme);
+  renderThemeToggle();
+
   $('#q-save-settings').addEventListener('click', saveQuizSettings);
   $('#q-add').addEventListener('click', addQuestion);
   $('#q-try').addEventListener('click', tryQuiz);
@@ -1001,7 +1210,7 @@ function bindEvents() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveDoors(); }
   });
   window.addEventListener('beforeunload', (e) => {
-    if (dirtyDays().length || questionsDirty()) { e.preventDefault(); e.returnValue = ''; }
+    if (dirtyDays().length || questionsDirty() || layoutDirty()) { e.preventDefault(); e.returnValue = ''; }
   });
 }
 

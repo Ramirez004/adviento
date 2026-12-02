@@ -155,6 +155,9 @@ En `/admin/`:
    - La **vista previa en vivo** muestra la puerta; **Probar apertura** y **Ver contenido** enseñan lo que verá ella.
    - Pulsa **Guardar cambios** (o `Ctrl+S`). Puedes editar varias puertas y guardar todas juntas.
 3. **👀 Vista previa**: la cuadrícula completa; activa **Ver todo desbloqueado** para revisar todas las puertas. Abajo verás qué puertas ya abrió ella y cuándo (y puedes reiniciar ese registro si estuviste probando).
+   - **Editar posiciones**: arrastra una puerta encima de otra para cambiarlas de sitio (en el celular: toca una y luego la otra). Los tamaños no cambian: las demás se reacomodan solas para que no quede ningún hueco ni nada asomando. Pulsa **Guardar posiciones** y ella lo ve así al momento. **Volver a la mezcla automática** recupera el orden desordenado de siempre.
+   - El orden se guarda en `settings.door_order` (si tu base de datos es anterior, vuelve a ejecutar `supabase/schema.sql`: es seguro repetirlo).
+   - El botón ☀/☾ de arriba cambia el panel entre modo oscuro (por defecto) y claro; se recuerda en ese navegador.
 4. **Test** (puertas perdidas, apagado por defecto): si lo activas, una puerta que no abra el mismo día se cierra a medianoche y solo la recupera acertando **todas** las preguntas de un test sobre ustedes.
    - Escribe las preguntas (2 a 4 opciones, marca la correcta con el círculo) y pulsa **Guardar preguntas**. Cada test elige al azar las que indiques en **Preguntas por test**.
    - **Intentos por puerta**: con 1, si falla, ni modo: se queda cerrada.
@@ -162,7 +165,7 @@ En `/admin/`:
    - En **Puertas por recuperar** puedes **Desbloquear** una puerta (cuenta como abierta) o **Devolver intentos**.
    - La corrección la hace el servidor (`submit_quiz`): las respuestas correctas nunca llegan a su navegador.
 
-**Consejo de diseño:** la cuadrícula siempre tiene 4 columnas (igual en móvil y ordenador). El diseño inicial encaja sin huecos; si cambias tamaños y queda un hueco al final, compensa con otra puerta (que la suma de celdas sea múltiplo de 4 ayuda: 1x1 = 1, 2x1/1x2 = 2, 2x2 = 4).
+**Consejo de diseño:** la cuadrícula siempre tiene 4 columnas (igual en móvil y ordenador) y las puertas se acomodan solas para no dejar huecos. Para que la última fila quede completa, la suma de celdas tiene que ser múltiplo de 4 (1x1 = 1, 2x1/1x2 = 2, 2x2 = 4); si no lo es, el panel te avisa en **Editar posiciones**.
 
 ## 4) Enviarle el enlace
 

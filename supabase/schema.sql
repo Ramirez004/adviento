@@ -70,6 +70,11 @@ alter table public.settings add column if not exists quiz_enabled  boolean not n
 alter table public.settings add column if not exists quiz_count    int not null default 3 check (quiz_count between 1 and 10);
 alter table public.settings add column if not exists quiz_attempts int not null default 1 check (quiz_attempts between 1 and 5);
 
+-- Orden de las puertas elegido en el panel (Vista previa → Editar posiciones).
+-- null = mezcla automática. Solo es diseño: no revela ningún contenido.
+alter table public.settings add column if not exists door_order int[]
+  check (door_order is null or cardinality(door_order) <= 24);
+
 -- Preguntas de opción múltiple (las escribe el admin). "correct" es el
 -- índice (0, 1, 2 o 3) de la opción buena dentro de "options".
 create table if not exists public.quiz_questions (
@@ -222,7 +227,8 @@ as $$
     'sender_name',  s.sender_name,
     'welcome_text', s.welcome_text,
     'theme',        s.theme,
-    'year',         s.year
+    'year',         s.year,
+    'door_order',   s.door_order
   )
   from public.settings s
   where s.id = 1 and (public.advent_token_ok() or public.advent_is_admin())
