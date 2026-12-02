@@ -286,12 +286,22 @@ button { font: inherit; color: inherit; }
   background: rgba(255, 250, 243, .92); color: var(--ink); box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
 }
 .modal__close svg { width: 100%; height: 100%; }
+/* La foto se ve ENTERA (sin recortar), sea vertical, horizontal o cuadrada.
+   Si no llena el ancho, los lados se rellenan con la misma foto desenfocada. */
 .modal__hero {
-  display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 18px;
+  position: relative; isolation: isolate;
+  display: grid; place-items: center; width: 100%; padding: 0; border: 0; border-radius: 18px;
   overflow: hidden; background: #efe5d6; cursor: zoom-in;
 }
-.modal__hero img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease-out); }
-.modal__hero:hover img { transform: scale(1.03); }
+.modal__hero-bg {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  object-fit: cover; filter: blur(24px) saturate(1.1); transform: scale(1.3); opacity: .85;
+}
+.modal__hero-img {
+  width: 100%; height: auto; min-height: 160px; max-height: min(60vh, 540px);
+  object-fit: contain; transition: transform .6s var(--ease-out);
+}
+.modal__hero:hover .modal__hero-img { transform: scale(1.03); }
 .modal__hero--empty {
   display: grid; place-items: center; aspect-ratio: 16 / 7; cursor: default;
   background: var(--door-grad, var(--gold-grad));

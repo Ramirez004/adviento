@@ -96,7 +96,9 @@ export function openDoorModal(door, { settings = {}, onClose, note } = {}) {
     hero = h('button', {
       class: 'modal__hero', type: 'button', 'aria-label': 'Ver la imagen completa',
       onclick: () => openLightbox([image], 0),
-    }, h('img', { src: image, alt: c.title ? `Imagen: ${c.title}` : `Regalo del día ${door.day}`, decoding: 'async' }));
+    },
+    h('img', { class: 'modal__hero-bg', src: image, alt: '', 'aria-hidden': 'true', decoding: 'async' }),
+    h('img', { class: 'modal__hero-img', src: image, alt: c.title ? `Imagen: ${c.title}` : `Regalo del día ${door.day}`, decoding: 'async' }));
   } else {
     const color = colorProps(door.color);
     const icon = door.special === 'birthday' ? 'cake' : door.special === 'finale' ? 'christmas-tree' : door.icon || 'gift';
