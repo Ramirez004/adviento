@@ -17,18 +17,33 @@ body.public {
 
 /* ------------------------------------------------------- bienvenida -- */
 .welcome {
-  position: fixed; inset: 0; z-index: 800; overflow-y: auto;
+  position: fixed; inset: 0; z-index: 800; overflow-y: auto; overflow-x: hidden;
   display: flex; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
   background:
+    /* lunares blancos, como papel de regalo */
+    radial-gradient(circle, rgba(255, 255, 255, .78) 0 2.6px, transparent 3.3px) 0 0 / 38px 38px,
+    radial-gradient(circle, rgba(255, 255, 255, .78) 0 2.6px, transparent 3.3px) 19px 19px / 38px 38px,
     radial-gradient(700px 520px at 50% 30%, color-mix(in srgb, var(--primary) 80%, #3a0a16) 0%, transparent 75%),
     linear-gradient(180deg, #3a0a16 0%, #1d050b 100%);
-  transition: opacity .7s ease, transform .9s var(--ease-out), visibility 0s .9s;
+  transition: opacity .8s ease, transform 1s var(--ease-out), visibility 0s 1s;
 }
 .welcome.is-leaving { opacity: 0; transform: scale(1.08); visibility: hidden; pointer-events: none; }
 .welcome__inner {
-  margin: auto; width: min(420px, 100%);
+  position: relative; margin: auto; width: min(420px, 100%);
   display: grid; justify-items: center; gap: 14px; text-align: center;
 }
+/* halo suave detrás de los textos para que los lunares no estorben al leer */
+.welcome__inner::before {
+  content: ''; position: absolute; z-index: -1; inset: -40px -60px; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 62%, #2a0710) 0%, color-mix(in srgb, var(--primary) 50%, #2a0710) 55%, transparent 100%);
+  opacity: .85;
+}
+.welcome__eyebrow, .welcome__title, .welcome__sub, .welcome__text, .welcome__cta, .welcome__hint {
+  transition: opacity .5s ease, transform .6s var(--ease-out);
+}
+.welcome.is-opening :is(.welcome__eyebrow, .welcome__title, .welcome__sub) { opacity: 0; transform: translateY(-14px); }
+.welcome.is-opening :is(.welcome__text, .welcome__cta, .welcome__hint) { opacity: 0; transform: translateY(14px); }
+.welcome.is-opening .welcome__cta { animation: none; }
 .welcome__eyebrow { margin: 0; color: var(--gold-soft); font-size: .75rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; opacity: .9; }
 .welcome__title {
   margin: 0; font-family: var(--font-display); font-weight: 600; font-style: italic;
@@ -54,12 +69,24 @@ body.public {
 .envelope__back { inset: 0; border-radius: 10px; background: linear-gradient(180deg, #5e1324, #44101c); box-shadow: 0 24px 50px -18px rgba(0, 0, 0, .7); }
 .envelope__letter {
   left: 7%; right: 7%; top: 8%; bottom: 6%; z-index: 1;
-  display: grid; place-items: center; padding: 10px; border-radius: 6px;
-  background: linear-gradient(180deg, #fffaf0, #f4e7d2); color: var(--wine);
-  font-family: var(--font-display); font-style: italic; font-size: clamp(1rem, 4.6vw, 1.3rem); line-height: 1.2;
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 10px 14px; border-radius: 6px; overflow: hidden;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(109, 26, 43, .07) 21px 22px),
+    linear-gradient(180deg, #fffaf0, #f4e7d2);
+  color: var(--wine); font-family: var(--font-display); line-height: 1.15;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
-  transition: transform .9s .75s var(--ease-out);
 }
+.envelope__letter small {
+  font-family: var(--font-body); font-size: .62rem; font-weight: 800; letter-spacing: .26em; text-transform: uppercase; color: #a5793a;
+}
+.envelope__letter b {
+  max-width: 100%; font-weight: 600; font-style: italic; font-size: clamp(1.25rem, 6vw, 1.6rem);
+  overflow-wrap: anywhere; color: #7d1d32;
+}
+.envelope__line { font-family: var(--font-body); font-size: .78rem; font-weight: 600; color: #6b4a50; }
+.envelope__letter i { font-size: .95rem; color: #7d1d32; }
+.envelope__letter i:not(:empty)::before { content: '— '; }
 .envelope__front {
   inset: 0; z-index: 2; border-radius: 10px;
   background: linear-gradient(160deg, #8e2238, #6d1a2b);
@@ -75,20 +102,32 @@ body.public {
   background: linear-gradient(180deg, #a52a43, #7d1d32);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transform-origin: top center;
-  transition: transform .7s .25s var(--ease-out), z-index 0s .6s;
+  /* el cambio de capa ocurre justo cuando la solapa pasa por 90° */
+  transition: transform .8s .3s cubic-bezier(.5, 0, .3, 1), z-index 0s .7s;
   border-radius: 10px 10px 0 0;
 }
 .envelope__seal {
-  left: 50%; top: 62%; z-index: 4; width: 52px; height: 52px; margin: -30px 0 0 -26px;
+  left: 50%; top: 62%; z-index: 4; width: 52px; height: 52px; margin: -30px 0 0 -26px; padding: 14px;
   display: grid !important; place-items: center; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #f8e3a0, #d4a845 55%, #a87a26);
-  color: #7d1d32; font-size: 22px; box-shadow: 0 4px 10px rgba(0, 0, 0, .4), inset 0 0 0 3px rgba(255, 255, 255, .25);
-  transition: transform .35s var(--ease-out), opacity .3s;
+  color: #7d1d32; box-shadow: 0 4px 10px rgba(0, 0, 0, .4), inset 0 0 0 3px rgba(255, 255, 255, .25);
+  transition: transform .4s var(--ease-out), opacity .3s .1s;
 }
-.welcome.is-opening .envelope { animation: none; }
-.welcome.is-opening .envelope__seal { transform: scale(0) rotate(-40deg); opacity: 0; }
+.envelope__seal svg { width: 100%; height: 100%; }
+
+/* Secuencia al tocar (≈3,6 s): textos fuera → sello → solapa → la carta sale
+   del todo, baja por delante del sobre y se queda un momento a la vista. */
+.welcome.is-opening .envelope { animation-play-state: paused; cursor: default; }
+.welcome.is-opening .envelope__seal { transform: scale(1.25) rotate(-30deg); opacity: 0; }
 .welcome.is-opening .envelope__flap { transform: rotateX(180deg); z-index: 0; }
-.welcome.is-opening .envelope__letter { transform: translateY(-58%); }
+.welcome.is-opening .envelope__letter { animation: letter-out 1.9s 1.05s cubic-bezier(.45, 0, .2, 1) both; }
+
+@keyframes letter-out {
+  0%   { transform: translateY(0) scale(1); z-index: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+  52%  { transform: translateY(-108%) scale(1); z-index: 1; }
+  53%  { transform: translateY(-108%) scale(1); z-index: 6; }
+  100% { transform: translateY(-26%) scale(1.14); z-index: 6; box-shadow: 0 22px 40px -12px rgba(0, 0, 0, .55); }
+}
 
 /* ----------------------------------------------------------- layout -- */
 .app { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; }
@@ -146,7 +185,8 @@ body.public {
   margin: auto; width: min(420px, 100%); padding: 32px 24px; border-radius: 24px; text-align: center;
   background: rgba(255, 250, 243, .96); color: var(--ink); box-shadow: var(--shadow-lg);
 }
-.state__icon { font-size: 52px; line-height: 1; }
+.state__icon { display: grid; place-items: center; font-size: 52px; line-height: 0; color: var(--primary); }
+.state__icon .ico { display: block; }
 .state__card h1 { margin: 14px 0 8px; font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; line-height: 1.15; }
 .state__card p { margin: 0 0 18px; color: var(--ink-soft); }
 

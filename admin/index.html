@@ -6,9 +6,10 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Panel · Calendario de Adviento</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232b0b13'/><rect x='29' width='6' height='64' fill='%23f6dc8d'/><rect y='29' width='64' height='6' fill='%23f6dc8d'/><circle cx='32' cy='32' r='9' fill='%23f6dc8d'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
   <link rel="stylesheet" href="../assets/css/base.css">
   <link rel="stylesheet" href="../assets/css/admin.css">
@@ -19,7 +20,7 @@
   <!-- ================= LOGIN ================= -->
   <main class="login" id="login" hidden>
     <form class="login__card" id="login-form" novalidate>
-      <div class="login__icon" aria-hidden="true">🎄</div>
+      <div class="login__icon" aria-hidden="true"><span class="ico" style="--ico:url('https://cdn.jsdelivr.net/npm/@tabler/icons@3.55.0/icons/outline/christmas-tree.svg')"></span></div>
       <h1>Panel del calendario</h1>
       <p>Solo para quien prepara las sorpresas.</p>
       <label class="field" id="email-field">
@@ -40,7 +41,7 @@
   <div id="admin-app" hidden>
     <header class="topbar">
       <div class="topbar__brand">
-        <span aria-hidden="true">🎄</span>
+        <span aria-hidden="true"><span class="ico" style="--ico:url('https://cdn.jsdelivr.net/npm/@tabler/icons@3.55.0/icons/outline/christmas-tree.svg')"></span></span>
         <div><strong>Calendario <span class="chip-demo" id="chip-demo" hidden>DEMO</span></strong><small id="topbar-sub">Panel de edición</small></div>
       </div>
       <div class="topbar__actions">
@@ -50,9 +51,9 @@
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Secciones">
-      <button role="tab" type="button" id="tabbtn-doors" aria-controls="tab-doors" aria-selected="true">🎁 Configurar regalos</button>
-      <button role="tab" type="button" id="tabbtn-settings" aria-controls="tab-settings" aria-selected="false">⚙️ Ajustes generales</button>
-      <button role="tab" type="button" id="tabbtn-preview" aria-controls="tab-preview" aria-selected="false">👀 Vista previa</button>
+      <button role="tab" type="button" id="tabbtn-doors" aria-controls="tab-doors" aria-selected="true">Configurar regalos</button>
+      <button role="tab" type="button" id="tabbtn-settings" aria-controls="tab-settings" aria-selected="false">Ajustes generales</button>
+      <button role="tab" type="button" id="tabbtn-preview" aria-controls="tab-preview" aria-selected="false">Vista previa</button>
     </nav>
 
     <!-- ---------- Configurar regalos ---------- -->
@@ -91,7 +92,7 @@
               <span>Imagen del regalo</span>
               <div class="upload" id="image-upload">
                 <img id="image-thumb" alt="Imagen actual del regalo" hidden>
-                <div class="upload__empty" id="image-empty">📷 Toca para subir una foto<br><small>Se ajusta a 1200 px y se comprime a WebP antes de subir</small></div>
+                <div class="upload__empty" id="image-empty">Toca para subir una foto<br><small>Se ajusta a 1200 px y se comprime a WebP antes de subir</small></div>
                 <input type="file" accept="image/*" id="f-image" class="upload__input" aria-label="Subir imagen del regalo">
               </div>
               <div class="upload__actions">
@@ -110,16 +111,16 @@
           <fieldset class="card">
             <legend>Extras opcionales</legend>
             <label class="field">
-              <span>🎟️ Vale por…</span>
+              <span>Vale por…</span>
               <input id="f-voucher" maxlength="200" placeholder="Ej.: Una cena sorpresa en tu sitio favorito">
             </label>
             <label class="field">
-              <span>🎵 Enlace de música o vídeo</span>
+              <span>Enlace de música o vídeo</span>
               <input id="f-link" type="url" inputmode="url" placeholder="https://open.spotify.com/track/…  o  https://youtu.be/…">
               <small class="hint" id="f-link-hint">YouTube y Spotify se reproducen dentro del calendario; otros enlaces se abren aparte.</small>
             </label>
             <div class="field">
-              <span>🎙️ Nota de voz</span>
+              <span>Nota de voz</span>
               <div class="voice">
                 <audio id="audio-player" controls preload="metadata" hidden></audio>
                 <div class="voice__actions">
@@ -138,18 +139,15 @@
             <div class="field"><span>Color</span><div class="swatches" id="f-color" role="group" aria-label="Color"></div></div>
             <div class="field"><span>Forma</span><div class="seg" id="f-shape" role="group" aria-label="Forma"></div></div>
             <div class="field">
-              <span>Ícono o emoji</span>
-              <div class="icon-row">
-                <input id="f-icon" maxlength="16" aria-label="Ícono o emoji">
-                <div class="emoji-picks" id="emoji-picks"></div>
-              </div>
+              <span>Ícono</span>
+              <div class="icon-picks" id="icon-picks" role="group" aria-label="Ícono de la puerta"></div>
             </div>
             <label class="field">
               <span>Puerta especial</span>
               <select id="f-special">
                 <option value="">Normal</option>
-                <option value="birthday">🎂 Gran día (lazo, etiqueta y confeti)</option>
-                <option value="finale">🎄 Final (doble puerta y confeti)</option>
+                <option value="birthday">Gran día (lazo, etiqueta y confeti)</option>
+                <option value="finale">Final (doble puerta y confeti)</option>
               </select>
             </label>
           </fieldset>

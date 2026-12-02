@@ -3,6 +3,7 @@
 import { h, svgIcon } from './dom.js';
 import { dayLabel } from './dates.js';
 import { reducedMotion } from './effects.js';
+import { iconEl, iconKey, bowSvg } from './icons.js';
 
 export const PALETTE = [
   { key: 'red', label: 'Rojo', swatch: '#c8102e' },
@@ -32,7 +33,7 @@ export function normalizeLayout(d = {}) {
     size: SIZES.some((s) => s.key === d.size) ? d.size : '1x1',
     color: PALETTE_KEYS.has(d.color) || HEX.test(d.color || '') ? d.color : 'red',
     shape: SHAPES.some((s) => s.key === d.shape) ? d.shape : 'rect',
-    icon: typeof d.icon === 'string' ? d.icon.trim().slice(0, 16) : '',
+    icon: iconKey(d.icon),
     special: d.special === 'birthday' || d.special === 'finale' ? d.special : null,
   };
 }
@@ -83,10 +84,11 @@ export function createDoor(raw, { state = 'locked', isToday = false, index = 0, 
     style: { '--i': String(index), gridColumn: `span ${cols}`, gridRow: `span ${rows}`, ...color.style },
   });
 
-  const insideIcon = d.special === 'birthday' ? '🎉' : d.special === 'finale' ? '✨' : d.icon || '✨';
+  const insideIcon = d.special === 'birthday' ? 'cake' : d.special === 'finale' ? 'gift' : d.icon || 'gift';
   btn.append(h('span', { class: 'door__inside', 'aria-hidden': 'true' },
-    h('span', { class: 'door__inside-icon', text: insideIcon })));
+    h('span', { class: 'door__inside-icon' }, iconEl(insideIcon))));
 
+  const doorIcon = d.icon ? h('span', { class: 'door__icon' }, iconEl(d.icon)) : null;
   if (d.special === 'finale') {
     for (const side of ['left', 'right']) {
       btn.append(h('span', { class: `door__leaf door__leaf--${side}`, 'aria-hidden': 'true' },
@@ -94,7 +96,7 @@ export function createDoor(raw, { state = 'locked', isToday = false, index = 0, 
         h('span', { class: 'door__knob' })));
     }
     btn.append(h('span', { class: 'door__medal', 'aria-hidden': 'true' },
-      d.icon ? h('span', { class: 'door__icon', text: d.icon }) : null,
+      doorIcon,
       h('span', { class: 'door__num', text: String(d.day) })));
   } else {
     const leaf = h('span', { class: 'door__leaf', 'aria-hidden': 'true' }, h('span', { class: 'door__frame' }));
@@ -103,13 +105,13 @@ export function createDoor(raw, { state = 'locked', isToday = false, index = 0, 
         h('span', { class: 'ribbon ribbon--v' }),
         h('span', { class: 'ribbon ribbon--h' }),
         h('span', { class: 'door__shine' }),
-        h('span', { class: 'door__bow', text: '🎀' }),
+        h('span', { class: 'door__bow' }, bowSvg()),
         h('span', { class: 'door__num', text: String(d.day) }),
         h('span', { class: 'door__tag', text: 'GRAN DÍA' }),
       );
     } else {
       leaf.append(h('span', { class: 'door__content' },
-        d.icon ? h('span', { class: 'door__icon', text: d.icon }) : null,
+        doorIcon,
         h('span', { class: 'door__num', text: String(d.day) })));
     }
     btn.append(leaf);
@@ -148,10 +150,11 @@ export function renderGrid(container, doors, {
   }
 }
 
-// Animación 3D de apertura; resuelve cuando la hoja ya giró.
-export function playOpen(el) {
+// Animación 3D de apertura; resuelve cuando la hoja ya giró y se vio el
+// interior un momento. La primera vez se recrea más; al repetir, más rápido.
+export function playOpen(el, { firstTime = true } = {}) {
   el.classList.add('is-opening');
-  return new Promise((resolve) => setTimeout(resolve, reducedMotion() ? 0 : 680));
+  return new Promise((resolve) => setTimeout(resolve, reducedMotion() ? 0 : firstTime ? 1300 : 750));
 }
 
 export function shake(el) {

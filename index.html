@@ -6,13 +6,14 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#2a0710">
-  <title>Calendario de Adviento 🎁</title>
+  <title>Calendario de Adviento</title>
   <meta name="description" content="24 puertas, una sorpresa cada día hasta Navidad.">
-  <meta property="og:title" content="Tienes un calendario de adviento esperándote 🎁">
+  <meta property="og:title" content="Tienes un calendario de adviento esperándote">
   <meta property="og:description" content="24 puertas, una sorpresa cada día hasta Navidad.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23b3123a'/><rect x='29' width='6' height='64' fill='%23f6dc8d'/><rect y='29' width='64' height='6' fill='%23f6dc8d'/><circle cx='32' cy='32' r='9' fill='%23f6dc8d'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,400..600&display=swap">
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/public.css">
@@ -28,10 +29,15 @@
       <p class="welcome__sub"><strong data-sender>alguien</strong> te espera dentro</p>
       <button class="envelope" id="envelope" type="button" aria-label="Abrir el sobre">
         <span class="envelope__back"></span>
-        <span class="envelope__letter">24 sorpresas<br>para ti</span>
+        <span class="envelope__letter">
+          <small>Para</small>
+          <b data-partner>ti</b>
+          <span class="envelope__line">24 sorpresas te esperan</span>
+          <i data-sender></i>
+        </span>
         <span class="envelope__front"></span>
         <span class="envelope__flap"></span>
-        <span class="envelope__seal" aria-hidden="true">♥</span>
+        <span class="envelope__seal" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 4.2 2.4h2c.6-1.2 2.1-2.4 4.2-2.4 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21Z"/></svg></span>
       </button>
       <p class="welcome__text" data-welcome-text></p>
       <button class="btn btn--gold welcome__cta" id="enter-btn" type="button" aria-busy="true" disabled>Preparando…</button>
@@ -42,7 +48,7 @@
   <!-- Mensajes de estado (sin enlace, enlace inválido, error) -->
   <section class="state" id="state" hidden>
     <div class="state__card" role="alert">
-      <div class="state__icon" id="state-icon">✉️</div>
+      <div class="state__icon" id="state-icon" aria-hidden="true"></div>
       <h1 id="state-title"></h1>
       <p id="state-text"></p>
       <button class="btn btn--primary" id="state-retry" type="button" hidden>Reintentar</button>
@@ -85,7 +91,7 @@
       </section>
     </main>
 
-    <footer class="footer">Hecho a mano con ♥ por <strong data-sender></strong></footer>
+    <footer class="footer">Hecho a mano por <strong data-sender></strong></footer>
   </div>
 
   <script type="module" src="assets/js/app.js"></script>

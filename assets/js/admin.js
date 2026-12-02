@@ -8,9 +8,9 @@ import { PALETTE, SIZES, SHAPES, createDoor, renderGrid, normalizeLayout, playOp
 import { openDoorModal, parseMediaLink } from './modal.js';
 import { compressImage } from './image.js';
 import { celebrate } from './effects.js';
+import { ICONS, iconEl, iconKey, preloadIcons } from './icons.js';
 
 const FIELDS = ['day', 'title', 'message', 'image_url', 'photos', 'voucher', 'link', 'audio_url', 'size', 'color', 'shape', 'icon', 'special'];
-const EMOJIS = ['🎄', '⭐', '🎁', '❤️', '💌', '🍪', '☕', '🕯️', '❄️', '⛄', '🦌', '🔔', '🧦', '🍫', '🎶', '🎬', '📸', '🌙', '💫', '🍷', '🧣', '🎂', '🌹', '✈️'];
 const THEMES = ['#b3123a', '#8e1c32', '#c8102e', '#1f5f45', '#b8862b', '#2f3e75'];
 const MAX_AUDIO = 10 * 1024 * 1024;
 
@@ -202,14 +202,14 @@ function loadEditor() {
   $('#f-message').value = r.message || '';
   $('#f-voucher').value = r.voucher || '';
   $('#f-link').value = r.link || '';
-  $('#f-icon').value = r.icon || '';
+  renderIconPicks();
   $('#f-special').value = r.special || '';
   $('#image-status').textContent = '';
   $('#audio-status').textContent = '';
   $('#photos-status').textContent = '';
   $('#door-meta').textContent = r.day <= unlocked
-    ? '🔓 Ya está abierta para ella (según el servidor).'
-    : `🔒 Se abre el ${dayLabel(r.day)} a las 00:00 (Bogotá).`;
+    ? 'Ya está abierta para ella (según el servidor).'
+    : `Se abre el ${dayLabel(r.day)} a las 00:00 (Bogotá).`;
   renderImage();
   renderPhotos();
   renderAudio();
@@ -217,6 +217,17 @@ function loadEditor() {
   renderMessageCount();
   renderStyleControls();
   renderDoorPreview();
+}
+
+function renderIconPicks() {
+  const selected = iconKey(current().icon);
+  $$('#icon-picks button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.icon === selected)));
+}
+
+function setIcon(key) {
+  current().icon = key;
+  renderIconPicks();
+  onChange();
 }
 
 function onChange({ preview = true } = {}) {
@@ -632,7 +643,7 @@ function renderPreviewTab() {
         onClose: () => el.classList.remove('is-opening'),
       });
     },
-    onLocked: (door, el) => { shake(el); toast(`🔒 Para ella se abre el ${dayLabel(door.day)}. Activa “Ver todo desbloqueado” para probarla.`); },
+    onLocked: (door, el) => { shake(el); toast(`Para ella se abre el ${dayLabel(door.day)}. Activa “Ver todo desbloqueado” para probarla.`); },
   });
 
   const server = state.clock ? formatDateTime(new Date(serverNow()).toISOString()) : '—';
@@ -672,12 +683,14 @@ function bindEvents() {
   bindText('#f-message', 'message', renderMessageCount);
   bindText('#f-voucher', 'voucher');
   bindText('#f-link', 'link', renderLinkHint);
-  bindText('#f-icon', 'icon');
   $('#f-special').addEventListener('change', (e) => { current().special = e.target.value || null; onChange(); });
-  $('#emoji-picks').replaceChildren(
-    ...EMOJIS.map((e) => h('button', { type: 'button', text: e, 'aria-label': `Usar ${e}`, onclick: () => { $('#f-icon').value = e; current().icon = e; onChange(); } })),
-    h('button', { type: 'button', class: 'none', text: 'Sin ícono', onclick: () => { $('#f-icon').value = ''; current().icon = null; onChange(); } }),
+  $('#icon-picks').replaceChildren(
+    ...ICONS.map(({ key, label }) => h('button', {
+      type: 'button', title: label, 'aria-label': label, 'aria-pressed': 'false', dataset: { icon: key }, onclick: () => setIcon(key),
+    }, iconEl(key))),
+    h('button', { type: 'button', class: 'none', 'aria-pressed': 'false', dataset: { icon: '' }, text: 'Sin ícono', onclick: () => setIcon(null) }),
   );
+  preloadIcons(ICONS.map((i) => i.key));
 
   $('#f-image').addEventListener('change', onImagePicked);
   $('#image-remove').addEventListener('click', () => { current().image_url = null; renderImage(); $('#image-status').textContent = ''; onChange({ preview: false }); });

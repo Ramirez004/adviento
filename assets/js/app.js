@@ -6,6 +6,7 @@ import { dayLabel, pad2, splitDuration } from './dates.js';
 import { renderGrid, playOpen, shake } from './doors.js';
 import { openDoorModal } from './modal.js';
 import { startSnow, celebrate, reducedMotion } from './effects.js';
+import { iconEl, preloadIcons } from './icons.js';
 
 const params = new URLSearchParams(location.search);
 const token = (params.get('c') || (IS_DEMO ? 'demo' : '')).trim();
@@ -73,7 +74,7 @@ function applySettings(s = {}) {
   $$('[data-sender]').forEach((el) => { el.textContent = s.sender_name || ''; });
   $$('[data-year]').forEach((el) => { el.textContent = s.year || ''; });
   $('[data-welcome-text]').textContent = s.welcome_text || '';
-  document.title = `Calendario de Adviento para ${s.partner_name || 'ti'} 🎁`;
+  document.title = `Calendario de Adviento para ${s.partner_name || 'ti'}`;
 }
 
 // ----------------------------------------------------------- render --
@@ -96,7 +97,7 @@ function updateProgress() {
   const waiting = Math.max(0, unlocked - opened);
   els.progressFill.style.width = `${(opened / 24) * 100}%`;
   if (unlocked === 0) els.progressText.textContent = 'La primera puerta se abre el 1 de diciembre.';
-  else if (opened === 24) els.progressText.textContent = '¡Abriste las 24 puertas! 🎄';
+  else if (opened === 24) els.progressText.textContent = '¡Abriste las 24 puertas!';
   else {
     els.progressText.textContent = `Has abierto ${opened} de 24 puertas${waiting ? ` · ${waiting === 1 ? '1 te espera' : `${waiting} te esperan`}` : ''}`;
   }
@@ -104,7 +105,7 @@ function updateProgress() {
 
 async function openDoor(door, el) {
   const firstTime = !state.opened.has(door.day);
-  await playOpen(el);
+  await playOpen(el, { firstTime });
   if (door.special) celebrate(door.special, el);
   if (firstTime) {
     state.opened.add(door.day);
@@ -124,7 +125,7 @@ function lockedDoor(door, el) {
   shake(el);
   const days = door.day - state.data.unlocked_day;
   const when = days === 1 ? 'esta medianoche' : `el ${dayLabel(door.day)} (faltan ${days} días)`;
-  toast(`🔒 Paciencia… la puerta ${door.day} se abre ${when}.`);
+  toast(`Paciencia… la puerta ${door.day} se abre ${when}.`);
 }
 
 // ---------------------------------------------------- cuenta atrás --
@@ -134,7 +135,7 @@ function tick() {
     if (!d.next_unlock_at) {
       els.countdown.classList.add('is-done');
       els.cdKicker.textContent = '¡Feliz Navidad!';
-      els.cdText.textContent = 'Todas las puertas están abiertas 🎄';
+      els.cdText.textContent = 'Todas las puertas están abiertas';
       els.cdSr.textContent = '';
     } else {
       els.countdown.classList.remove('is-done');
@@ -169,7 +170,7 @@ async function refresh({ expectNew = false } = {}) {
     if (data.unlocked_day !== before) {
       state.awaitingUnlock = false;
       if (state.entered) render({ highlight: data.unlocked_day > before ? data.unlocked_day : null });
-      if (data.unlocked_day > before) toast(`✨ ¡Se abrió la puerta ${data.unlocked_day}!`);
+      if (data.unlocked_day > before) toast(`¡Se abrió la puerta ${data.unlocked_day}!`);
     } else if (expectNew) {
       retryIn = 4000; // el reloj del servidor aún no llegó: reintenta
     } else {
@@ -190,29 +191,41 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // -------------------------------------------------------- bienvenida --
+// La carta tarda ≈3 s en salir del sobre; se queda a la vista un momento y
+// luego aparecen las puertas. Tocar de nuevo cuando ya salió la salta.
+const LETTER_HOLD_MS = 3700;
+const LETTER_SKIP_MS = 2400;
+
 function enter() {
   if (state.entered) return;
   if (!state.data) { els.hint.textContent = 'Un segundito, estoy preparando tus puertas…'; return; }
   state.entered = true;
   els.welcome.classList.add('is-opening');
   els.enter.disabled = true;
-  setTimeout(() => {
+
+  let gone = false;
+  const showDoors = () => {
+    if (gone) return;
+    gone = true;
     els.app.removeAttribute('aria-hidden');
     render({ stagger: true });
     els.welcome.classList.add('is-leaving');
-    setTimeout(() => { els.welcome.hidden = true; }, 950);
+    setTimeout(() => { els.welcome.hidden = true; }, 1000);
     const target = els.grid.querySelector('.door.is-today.is-ready') || els.grid.querySelector('.door');
     target?.focus({ preventScroll: true });
-  }, reducedMotion() ? 50 : 1550);
+  };
+  if (reducedMotion()) { setTimeout(showDoors, 50); return; }
+  setTimeout(showDoors, LETTER_HOLD_MS);
+  setTimeout(() => els.welcome.addEventListener('click', showDoors, { once: true }), LETTER_SKIP_MS);
 }
 
 function showState(kind, err) {
   const copy = {
-    nolink: ['✉️', 'Falta tu enlace mágico', 'Este calendario solo se abre con el enlace personal que te enviaron. Vuelve a abrirlo desde el mensaje original.'],
-    invalid: ['🔐', 'Este enlace no funciona', 'Puede que haya cambiado. Pide el enlace nuevo a quien te regaló el calendario.'],
-    error: ['🌨️', 'No pude abrir el calendario', err?.message || 'Revisa tu conexión e inténtalo otra vez.'],
+    nolink: ['mail', 'Falta tu enlace mágico', 'Este calendario solo se abre con el enlace personal que te enviaron. Vuelve a abrirlo desde el mensaje original.'],
+    invalid: ['lock', 'Este enlace no funciona', 'Puede que haya cambiado. Pide el enlace nuevo a quien te regaló el calendario.'],
+    error: ['cloud-snow', 'No pude abrir el calendario', err?.message || 'Revisa tu conexión e inténtalo otra vez.'],
   }[kind];
-  $('#state-icon').textContent = copy[0];
+  $('#state-icon').replaceChildren(iconEl(copy[0]));
   $('#state-title').textContent = copy[1];
   $('#state-text').textContent = copy[2];
   $('#state-retry').hidden = kind !== 'error';
@@ -236,13 +249,14 @@ async function boot() {
     const data = await api.getCalendar(token);
     ingest(data);
     applySettings(data.settings);
+    preloadIcons([...state.doors.map((d) => d.icon), 'gift', 'cake', 'christmas-tree']);
     els.enter.disabled = false;
     els.enter.removeAttribute('aria-busy');
     els.enter.textContent = 'Toca para entrar';
     const today = todayDay();
     els.hint.textContent = data.unlocked_day === 0
       ? 'La primera puerta se abre el 1 de diciembre.'
-      : today && !state.opened.has(today) ? `Hoy te espera la puerta ${today} ✨` : '';
+      : today && !state.opened.has(today) ? `Hoy te espera la puerta ${today}` : '';
     tick();
   } catch (err) {
     showState(err.code === 'invalid_token' ? 'invalid' : 'error', err);

@@ -333,31 +333,32 @@ create policy advent_admin_delete on storage.objects
 insert into public.settings (id) values (1) on conflict (id) do nothing;
 
 -- Esta combinación de tamaños encaja sin huecos en la cuadrícula de 4 columnas.
+-- "icon" es el nombre de un icono de Tabler Icons (ver assets/js/icons.js).
 insert into public.doors (day, size, color, shape, icon, special) values
-  ( 1, '2x2', 'red',   'arch',   '🎄', null),
-  ( 2, '1x2', 'white', 'arch',   '⭐', null),
-  ( 3, '2x1', 'gold',  'rect',   '💌', null),
-  ( 4, '1x1', 'wine',  'circle', '☕', null),
-  ( 5, '1x2', 'red',   'arch',   '🕯️', null),
-  ( 6, '1x1', 'wine',  'rect',   '🧦', null),
-  ( 7, '1x2', 'wine',  'arch',   '🦌', null),
-  ( 8, '1x1', 'white', 'circle', '🍪', null),
-  ( 9, '1x1', 'red',   'rect',   '🎶', null),
-  (10, '1x1', 'gold',  'circle', '❄️', null),
-  (11, '2x1', 'gold',  'rect',   '🎁', null),
-  (12, '2x1', 'red',   'rect',   '🎬', null),
-  (13, '1x2', 'white', 'arch',   '🔔', null),
-  (14, '2x2', 'gold',  'rect',   '🎂', 'birthday'),
-  (15, '2x1', 'red',   'rect',   '📸', null),
-  (16, '1x1', 'wine',  'circle', '🍫', null),
-  (17, '1x1', 'white', 'rect',   '🧣', null),
-  (18, '2x1', 'red',   'rect',   '🍷', null),
-  (19, '1x1', 'wine',  'circle', '🌙', null),
-  (20, '1x1', 'gold',  'rect',   '💫', null),
-  (21, '1x1', 'white', 'circle', '⛄', null),
-  (22, '1x2', 'wine',  'arch',   '🌟', null),
-  (23, '1x2', 'white', 'arch',   '💝', null),
-  (24, '2x2', 'red',   'rect',   '🎅', 'finale')
+  ( 1, '2x2', 'red',   'arch',   'christmas-tree', null),
+  ( 2, '1x2', 'white', 'arch',   'star',           null),
+  ( 3, '2x1', 'gold',  'rect',   'mail-heart',     null),
+  ( 4, '1x1', 'wine',  'circle', 'coffee',         null),
+  ( 5, '1x2', 'red',   'arch',   'candle',         null),
+  ( 6, '1x1', 'wine',  'rect',   'sock',           null),
+  ( 7, '1x2', 'wine',  'arch',   'deer',           null),
+  ( 8, '1x1', 'white', 'circle', 'cookie-man',     null),
+  ( 9, '1x1', 'red',   'rect',   'music',          null),
+  (10, '1x1', 'gold',  'circle', 'snowflake',      null),
+  (11, '2x1', 'gold',  'rect',   'gift',           null),
+  (12, '2x1', 'red',   'rect',   'movie',          null),
+  (13, '1x2', 'white', 'arch',   'bell-ringing',   null),
+  (14, '2x2', 'gold',  'rect',   'cake',           'birthday'),
+  (15, '2x1', 'red',   'rect',   'camera',         null),
+  (16, '1x1', 'wine',  'circle', 'chocolate',      null),
+  (17, '1x1', 'white', 'rect',   'candy',          null),
+  (18, '2x1', 'red',   'rect',   'glass-full',     null),
+  (19, '1x1', 'wine',  'circle', 'moon-stars',     null),
+  (20, '1x1', 'gold',  'rect',   'comet',          null),
+  (21, '1x1', 'white', 'circle', 'snowman',        null),
+  (22, '1x2', 'wine',  'arch',   'stars',          null),
+  (23, '1x2', 'white', 'arch',   'hearts',         null),
+  (24, '2x2', 'red',   'rect',   'christmas-ball', 'finale')
 on conflict (day) do nothing;
 
 

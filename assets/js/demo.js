@@ -10,14 +10,14 @@ const ADMIN_FLAG = 'advent-demo-admin';
 
 // Igual que el seed de schema.sql (encaja sin huecos en 4 columnas).
 const LAYOUT = [
-  [1, '2x2', 'red', 'arch', '🎄'], [2, '1x2', 'white', 'arch', '⭐'], [3, '2x1', 'gold', 'rect', '💌'],
-  [4, '1x1', 'wine', 'circle', '☕'], [5, '1x2', 'red', 'arch', '🕯️'], [6, '1x1', 'wine', 'rect', '🧦'],
-  [7, '1x2', 'wine', 'arch', '🦌'], [8, '1x1', 'white', 'circle', '🍪'], [9, '1x1', 'red', 'rect', '🎶'],
-  [10, '1x1', 'gold', 'circle', '❄️'], [11, '2x1', 'gold', 'rect', '🎁'], [12, '2x1', 'red', 'rect', '🎬'],
-  [13, '1x2', 'white', 'arch', '🔔'], [14, '2x2', 'gold', 'rect', '🎂', 'birthday'], [15, '2x1', 'red', 'rect', '📸'],
-  [16, '1x1', 'wine', 'circle', '🍫'], [17, '1x1', 'white', 'rect', '🧣'], [18, '2x1', 'red', 'rect', '🍷'],
-  [19, '1x1', 'wine', 'circle', '🌙'], [20, '1x1', 'gold', 'rect', '💫'], [21, '1x1', 'white', 'circle', '⛄'],
-  [22, '1x2', 'wine', 'arch', '🌟'], [23, '1x2', 'white', 'arch', '💝'], [24, '2x2', 'red', 'rect', '🎅', 'finale'],
+  [1, '2x2', 'red', 'arch', 'christmas-tree'], [2, '1x2', 'white', 'arch', 'star'], [3, '2x1', 'gold', 'rect', 'mail-heart'],
+  [4, '1x1', 'wine', 'circle', 'coffee'], [5, '1x2', 'red', 'arch', 'candle'], [6, '1x1', 'wine', 'rect', 'sock'],
+  [7, '1x2', 'wine', 'arch', 'deer'], [8, '1x1', 'white', 'circle', 'cookie-man'], [9, '1x1', 'red', 'rect', 'music'],
+  [10, '1x1', 'gold', 'circle', 'snowflake'], [11, '2x1', 'gold', 'rect', 'gift'], [12, '2x1', 'red', 'rect', 'movie'],
+  [13, '1x2', 'white', 'arch', 'bell-ringing'], [14, '2x2', 'gold', 'rect', 'cake', 'birthday'], [15, '2x1', 'red', 'rect', 'camera'],
+  [16, '1x1', 'wine', 'circle', 'chocolate'], [17, '1x1', 'white', 'rect', 'candy'], [18, '2x1', 'red', 'rect', 'glass-full'],
+  [19, '1x1', 'wine', 'circle', 'moon-stars'], [20, '1x1', 'gold', 'rect', 'comet'], [21, '1x1', 'white', 'circle', 'snowman'],
+  [22, '1x2', 'wine', 'arch', 'stars'], [23, '1x2', 'white', 'arch', 'hearts'], [24, '2x2', 'red', 'rect', 'christmas-ball', 'finale'],
 ];
 
 const SAMPLE = {

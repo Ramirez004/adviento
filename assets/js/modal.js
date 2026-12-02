@@ -3,6 +3,7 @@
 import { h, safeUrl, svgIcon } from './dom.js';
 import { dayLabel } from './dates.js';
 import { colorProps } from './doors.js';
+import { iconEl } from './icons.js';
 
 // Detecta YouTube / Spotify para incrustarlos; cualquier otra URL es un botón.
 export function parseMediaLink(value) {
@@ -98,35 +99,36 @@ export function openDoorModal(door, { settings = {}, onClose, note } = {}) {
     }, h('img', { src: image, alt: c.title ? `Imagen: ${c.title}` : `Regalo del día ${door.day}`, decoding: 'async' }));
   } else {
     const color = colorProps(door.color);
+    const icon = door.special === 'birthday' ? 'cake' : door.special === 'finale' ? 'christmas-tree' : door.icon || 'gift';
     hero = h('div', { class: `modal__hero modal__hero--empty ${color.className}`, style: color.style, 'aria-hidden': 'true' },
-      h('span', { text: door.special === 'birthday' ? '🎂' : door.special === 'finale' ? '🎄' : door.icon || '🎁' }));
+      h('span', {}, iconEl(icon) || iconEl('gift')));
   }
 
-  const kicker = door.special === 'birthday' ? `✨ Gran día · ${dayLabel(door.day)}` : `Día ${door.day} · ${dayLabel(door.day)}`;
+  const kicker = door.special === 'birthday' ? `Gran día · ${dayLabel(door.day)}` : `Día ${door.day} · ${dayLabel(door.day)}`;
   const body = h('div', { class: 'modal__body' },
     note ? h('p', { class: 'modal__note', text: note }) : null,
     h('p', { class: 'modal__kicker', text: kicker }),
     h('h2', { id: 'modal-title', class: 'modal__title', text: c.title?.trim() || defaultTitle(door) }),
     hasText ? h('p', { class: 'modal__message', text: c.message.trim() }) : null,
-    isEmpty ? h('p', { class: 'modal__message is-empty', text: 'Esta sorpresa todavía se está envolviendo… vuelve en un ratito ✨' }) : null,
+    isEmpty ? h('p', { class: 'modal__message is-empty', text: 'Esta sorpresa todavía se está envolviendo… vuelve en un ratito.' }) : null,
     hasText && settings.sender_name ? h('p', { class: 'modal__sign', text: `Con amor, ${settings.sender_name}` }) : null,
   );
 
   if (c.voucher?.trim()) {
     body.append(h('div', { class: 'voucher' },
-      h('span', { class: 'voucher__label', text: '🎟️ Vale por' }),
+      h('span', { class: 'voucher__label' }, iconEl('ticket'), 'Vale por'),
       h('strong', { class: 'voucher__text', text: c.voucher.trim() }),
       settings.sender_name ? h('span', { class: 'voucher__foot', text: `Canjeable con ${settings.sender_name}` }) : null));
   }
 
   if (audio) {
     body.append(h('div', { class: 'modal__block' },
-      h('p', { class: 'modal__label', text: '🎙️ Nota de voz' }),
+      h('p', { class: 'modal__label' }, iconEl('microphone'), 'Nota de voz'),
       h('audio', { controls: true, preload: 'metadata', src: audio })));
   }
 
   if (media) {
-    const block = h('div', { class: 'modal__block' }, h('p', { class: 'modal__label', text: '🎵 Para escuchar o ver' }));
+    const block = h('div', { class: 'modal__block' }, h('p', { class: 'modal__label' }, iconEl('music'), 'Para escuchar o ver'));
     if (media.kind === 'youtube' || media.kind === 'spotify') {
       block.append(h('div', { class: `embed embed--${media.kind}${media.kind === 'spotify' && media.type === 'track' ? ' embed--compact' : ''}` },
         h('iframe', {
@@ -142,7 +144,7 @@ export function openDoorModal(door, { settings = {}, onClose, note } = {}) {
 
   if (photos.length) {
     body.append(h('div', { class: 'modal__block' },
-      h('p', { class: 'modal__label', text: photos.length > 1 ? '📸 Nuestras fotos' : '📸 Una foto' }),
+      h('p', { class: 'modal__label' }, iconEl('camera'), photos.length > 1 ? 'Nuestras fotos' : 'Una foto'),
       h('div', { class: 'gallery', dataset: { count: String(photos.length) } },
         photos.map((src, i) => h('button', {
           class: 'gallery__item', type: 'button', 'aria-label': `Ver foto ${i + 1} de ${photos.length}`,
